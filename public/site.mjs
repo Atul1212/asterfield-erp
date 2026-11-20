@@ -1,10 +1,11 @@
-import {programs,events} from './data.mjs';
+import {programs,events} from './catalog.mjs';
 import {api,decorate,icon,esc} from './ui.mjs';
 
 decorate();
 const grid=document.querySelector('#program-grid');
 const detail=document.querySelector('#detail-dialog');
 const enquiry=document.querySelector('#enquiry-dialog');
+const hostedPublic=document.body.hasAttribute('data-hosted-public');
 const form=document.querySelector('#enquiry-form');
 const detailContent=document.querySelector('#detail-content');
 const selector=document.querySelector('#programme-select');
@@ -27,6 +28,11 @@ document.querySelector('#event-list').innerHTML=events.map((e,index)=>`<article 
 </article>`).join('');
 
 function showEnquiry(programId='',message=''){
+  if(hostedPublic){
+    detailContent.innerHTML='<h2 id="detail-title">Online enquiries are not open yet.</h2><p>You can still browse programmes, entry requirements and campus events on this site.</p>';
+    if(!detail.open)detail.showModal();
+    return;
+  }
   if(detail.open)detail.close();
   form.reset();
   document.querySelector('#enquiry-panel').hidden=false;

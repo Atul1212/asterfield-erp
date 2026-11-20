@@ -12,11 +12,16 @@ test('setup listener answers probes but keeps production data and login unavaila
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(()=>new Promise(resolve=>server.close(resolve)));
   const base='http://127.0.0.1:'+server.address().port;
-  for (const [path,status] of [['/livez',200],['/',503],['/auth/login',503],['/api/enquiries',503],['/healthz',503]]) {
+  for (const [path,status] of [['/livez',200],['/',200],['/site.mjs',200],['/catalog.mjs',200],
+    ['/images/campus.webp',200],['/data.mjs',503],['/portal.mjs',503],['/portal',503],['/auth/login',503],['/api/enquiries',503],['/healthz',503]]) {
     const response=await fetch(base+path);
     assert.equal(response.status,status,path);
     await response.text();
   }
+  const home=await (await fetch(base)).text();
+  assert.match(home,/data-hosted-public/);
+  assert.match(home,/Asterfield College/);
+  assert.equal((await fetch(base+'/api/enquiries',{method:'POST'})).status,503);
 });
 
 test('production refuses HTTP and missing provider configuration',()=>{
@@ -81,13 +86,14 @@ test('production identity and URL boundary with real PostgreSQL queries', async 
   assert.equal(result.status,303);
   const session=result.cookies[1].split(';')[0];
   assert.equal((await call('/auth/callback?code=known&state=state',{Cookie:pending})).status,400);
-  const page=await call('/',{Cookie:session});
+  assert.match((await call('/')).body,/data-hosted-public/);
+  const page=await call('/portal',{Cookie:session});
   assert.match(page.body,/Main Campus/);
   assert.doesNotMatch(page.body,/Other Campus/);
   assert.equal((await call('/api/session')).status,404);
   assert.equal((await call('/auth/logout',{Cookie:session,Origin:'https://other.example.test'},'POST')).status,403);
   assert.equal((await call('/auth/logout',{Cookie:session,Origin:origin.origin},'POST')).status,303);
-  assert.doesNotMatch((await call('/',{Cookie:session})).body,/Main Campus/);
+  assert.doesNotMatch((await call('/portal',{Cookie:session})).body,/Main Campus/);
   const token=await store.openSession('https://login.example.test','known');
   await assert.rejects(db.query('UPDATE erp_identity.membership SET active=false'), /permission denied/);
   await db.exec('RESET ROLE');

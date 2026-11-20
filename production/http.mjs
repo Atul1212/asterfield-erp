@@ -1,4 +1,5 @@
 import {createServer} from 'node:http';
+import {serveWebsite} from './website.mjs';
 
 const session = '__Host-erp-session';
 const attempt = '__Host-erp-attempt';
@@ -19,6 +20,7 @@ export function productionServer({origin, store, oidc, ready, log = console}) {
     if (req.headers.host!==origin.host || !req.url?.startsWith('/') || req.url.startsWith('//')) return send(400);
     const url = new URL(req.url,origin);
     if (url.origin!==origin.origin) return send(400);
+    if (serveWebsite(req,res,url.pathname)) return;
     const cookies = Object.fromEntries((req.headers.cookie??'').split(';').map(v=>v.trim().split('=',2)));
     const userToken = cookies[session];
     try {
@@ -26,7 +28,7 @@ export function productionServer({origin, store, oidc, ready, log = console}) {
         await ready();
         return send(200,'ok',{'Content-Type':'text/plain; charset=utf-8'});
       }
-      if (req.method==='GET' && url.pathname==='/') {
+      if (req.method==='GET' && url.pathname==='/portal') {
         const memberships = await store.memberships(userToken);
         return send(200,html('<h1>Asterfield Campus Access</h1>' +
           (memberships.length ? '<h2>Your campus memberships</h2><ul>'+memberships.map(m=>`<li>${escape(m.institution)} · ${escape(m.campus)} · ${escape(m.role)}</li>`).join('')+
@@ -47,12 +49,12 @@ export function productionServer({origin, store, oidc, ready, log = console}) {
         catch { return send(400,html('<h1>Sign-in could not be verified.</h1>')); }
         const token = await store.openSession(claims.iss,claims.sub,userToken);
         if (!token) return send(403,html('<h1>No active campus membership</h1>'));
-        return send(303,'',{Location:'/', 'Set-Cookie':[cookie(attempt,'',0),cookie(session,token,28800)]});
+        return send(303,'',{Location:'/portal', 'Set-Cookie':[cookie(attempt,'',0),cookie(session,token,28800)]});
       }
       if (req.method==='POST' && url.pathname==='/auth/logout') {
         if (req.headers.origin !== origin.origin) return send(403);
         await store.closeSession(userToken);
-        return send(303,'',{Location:'/', 'Set-Cookie':cookie(session,'',0)});
+        return send(303,'',{Location:'/portal', 'Set-Cookie':cookie(session,'',0)});
       }
       return send(404,html('<h1>Page not found</h1>'));
     } catch (error) {
