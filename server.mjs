@@ -1,0 +1,149 @@
+import { createServer } from 'node:http';
+import { createReadStream, mkdirSync, statSync } from 'node:fs';
+import { extname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { randomBytes } from 'node:crypto';
+import { createDatabase, statuses } from './db.mjs';
+import { directory, programs, roles } from './public/data.mjs';
+
+const root=fileURLToPath(new URL('.',import.meta.url));
+const publicDir=resolve(root,'public');
+const contentTypes={'.html':'text/html; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp','.svg':'image/svg+xml'};
+const allowedHosts=new Set(['localhost','127.0.0.1','[::1]']);
+const inr=new Set(directory.map(record=>record.id));
+const validDay=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&!Number.isNaN(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().startsWith(value+'T');
+const clean=(value,max)=>typeof value==='string'?value.trim().slice(0,max+1):'';
+const owns=(object,key)=>Object.hasOwn(object,key);
+
+async function input(req) {
+  if (!(req.headers['content-type']||'').startsWith('application/json')) throw Object.assign(Error('JSON required.'),{status:415});
+  const chunks=[];
+  let length=0;
+  for await (const chunk of req) {
+    length+=chunk.length;
+    if (length>16_384) throw Object.assign(Error('Request too large.'),{status:413});
+    chunks.push(chunk);
+  }
+  let value;
+  try { value=JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw Object.assign(Error('Invalid JSON.'),{status:400}); }
+  if (!value||typeof value!=='object'||Array.isArray(value)) throw Object.assign(Error('JSON object required.'),{status:400});
+  return value;
+}
+
+export function createApp(filename) {
+  const db=createDatabase(filename);
+  const sessions=new Map(), updates=new Set();
+  function notifyAdmissions(){
+    for(const stream of updates) stream.write('event: admissions\ndata: {}\n\n');
+  }
+  const server=createServer(async(req,res)=>{
+    res.setHeader('X-Content-Type-Options','nosniff');
+    res.setHeader('Referrer-Policy','same-origin');
+    res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    const send=(status,payload,headers={})=>{
+      res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});
+      res.end(JSON.stringify(payload));
+    };
+    try {
+      const base=new URL('http://'+req.headers.host);
+      if(!allowedHosts.has(base.hostname)) return send(403,{error:'Open the demo from localhost.'});
+      const pathname=new URL(req.url,base).pathname;
+      const method=req.method;
+      const token=(req.headers.cookie||'').match(/(?:^|;\s*)asterfield_demo=([a-f0-9]{48})(?:;|$)/)?.[1];
+      let session=sessions.get(token);
+      if (session && session.expires<Date.now()) { sessions.delete(token); session=undefined; }
+      const role=session?.role;
+      if (pathname.startsWith('/api/')) {
+        if (!['GET','HEAD'].includes(method) && req.headers.origin && req.headers.origin!==base.origin) return send(403,{error:'Cross-origin request denied.'});
+        if (pathname==='/api/session'&&method==='GET') return send(200,{role:role||null});
+        if (pathname==='/api/session'&&method==='POST') {
+          const body=await input(req);
+          if(typeof body.role!=='string'||!owns(roles,body.role)) return send(400,{error:'Choose a demo role.'});
+          for(const [key,value] of sessions) if(value.expires<Date.now()) sessions.delete(key);
+          if(token) sessions.delete(token);
+          const nextToken=randomBytes(24).toString('hex');
+          sessions.set(nextToken,{role:body.role,expires:Date.now()+8*3600_000});
+          return send(200,{role:body.role},{'Set-Cookie':`asterfield_demo=${nextToken}; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800`});
+        }
+        if(pathname==='/api/session'&&method==='DELETE'){
+          sessions.delete(token);
+          return send(200,{role:null},{'Set-Cookie':'asterfield_demo=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0'});
+        }
+        if(pathname==='/api/enquiries'&&method==='POST'){
+          const body=await input(req);
+          const name=clean(body.name,80),email=clean(body.email,160),message=clean(body.message,1000);
+          if(name.length<2||name.length>80||email.length>160||!/^\S+@\S+\.\S+$/.test(email)||
+              !programs.some(p=>p.id===body.programId)||message.length>1000||body.consent!==true){
+            return send(400,{error:'Check your name, email, programme and consent.'});
+          }
+          const result=db.create({name,email,programId:body.programId,message});
+          notifyAdmissions();
+          return send(201,result);
+        }
+        if(pathname==='/api/enquiries/stream'&&method==='GET'){
+          if(role!=='admin') return send(403,{error:'Admin demo required.'});
+          res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform','Connection':'keep-alive'});
+          res.write(': ready\n\n');
+          updates.add(res);
+          const keep=setInterval(()=>{
+            if(!sessions.has(token)||session.expires<Date.now()) return res.end();
+            res.write(': heartbeat\n\n');
+          },15000);
+          res.on('close',()=>{updates.delete(res);clearInterval(keep);});
+          return;
+        }
+        if(pathname==='/api/enquiries'&&method==='GET'){
+          if(role!=='admin') return send(403,{error:'Admin demo required.'});
+          return send(200,{records:db.list()});
+        }
+        const enquiryId=pathname.match(/^\/api\/enquiries\/(AST-(?:E\d{4}|[A-F0-9]{10}))$/)?.[1];
+        if(enquiryId&&['PATCH','GET'].includes(method)){
+          if(role!=='admin') return send(403,{error:'Admin demo required.'});
+          if(method==='GET') return send(200,{history:db.history(enquiryId)});
+          const body=await input(req);
+          if(!statuses.includes(body.status)||!statuses.includes(body.expected)) return send(400,{error:'Invalid status.'});
+          const result=db.transition(enquiryId,body.status,body.expected);
+          if(result===null)return send(404,{error:'Enquiry not found.'});
+          if(result===false)return send(409,{error:'Invalid transition or status changed. Refresh and try again.'});
+          notifyAdmissions();
+          return send(200,result);
+        }
+        if(pathname==='/api/attendance'&&['GET','PUT'].includes(method)){
+          if(role!=='faculty')return send(403,{error:'Faculty demo required.'});
+          const body=method==='PUT'?await input(req):null;
+          const date=body?.date??new URL(req.url,base).searchParams.get('date');
+          if(!validDay(date))return send(400,{error:'Choose a valid class date.'});
+          if(body){
+            const records=body.records;
+            if(!Array.isArray(records)||records.length!==inr.size||new Set(records.map(r=>r?.studentId)).size!==inr.size||
+              !records.every(r=>inr.has(r?.studentId)&&['Present','Absent','Late'].includes(r?.status)))return send(400,{error:'Select a status for the entire assigned roster.'});
+            db.mark(date,records);
+          }
+          return send(200,{records:db.attendance(date)});
+        }
+        return send(404,{error:'API route not found.'});
+      }
+      if(!['HEAD','GET'].includes(method))return send(405,{error:'Method not allowed.'});
+      const page=pathname==='/'?'index.html':pathname==='/portal'||pathname==='/portal/'?'portal.html':decodeURIComponent(pathname).slice(1);
+      const file=resolve(publicDir,page);
+      if(!file.startsWith(publicDir+sep)||!contentTypes[extname(file)])return send(404,{error:'Page not found.'});
+      const stat=statSync(file,{throwIfNoEntry:false});
+      if(!stat?.isFile())return send(404,{error:'Page not found.'});
+      res.writeHead(200,{'Content-Type':contentTypes[extname(file)],'Content-Length':stat.size,'Cache-Control':'no-cache'});
+      if(method==='HEAD')res.end();else createReadStream(file).pipe(res);
+    }catch(error){
+      if(!res.headersSent)send(error.status||500,{error:error.status?error.message:'The demo service could not complete that request.'});
+      else res.end();
+      if(!error.status)console.error(error);
+    }
+  });
+  server.on('close',()=>db.close());
+  return server;
+}
+
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  const dataDir=resolve(root,'data');
+  mkdirSync(dataDir,{recursive:true});
+  const port=Number(process.env.PORT||4173);
+  createApp(resolve(dataDir,'college.sqlite')).listen(port,'127.0.0.1',()=>console.log(`Asterfield College is ready at http://127.0.0.1:${port}`));
+}

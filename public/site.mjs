@@ -1,0 +1,88 @@
+import {programs,events} from './data.mjs';
+import {api,decorate,icon,esc} from './ui.mjs';
+
+decorate();
+const grid=document.querySelector('#program-grid');
+const detail=document.querySelector('#detail-dialog');
+const enquiry=document.querySelector('#enquiry-dialog');
+const form=document.querySelector('#enquiry-form');
+const detailContent=document.querySelector('#detail-content');
+const selector=document.querySelector('#programme-select');
+selector.innerHTML='<option value="">Choose a programme</option>'+programs.map(p=>`<option value="${p.id}">${esc(p.title)}</option>`).join('');
+
+function renderPrograms(filter){
+  const found=programs.filter(p=>filter==='All'||p.degree===filter);
+  grid.innerHTML=found.map(p=>`<article class="programme">
+    <div class="programme-top"><span class="tile-icon ${p.area.toLowerCase()}">${icon(p.icon)}</span><span class="pill">${p.degree} · ${p.duration}</span></div>
+    <h3>${esc(p.title)}</h3><p>${esc(p.description)}</p>
+    <button class="text-button" type="button" data-program="${p.id}">View programme <span aria-hidden="true">+</span></button>
+  </article>`).join('');
+  document.querySelector('#filter-status').textContent=`${found.length} programmes shown.`;
+}
+renderPrograms('All');
+document.querySelector('#event-list').innerHTML=events.map((e,index)=>`<article class="event">
+  <div class="event-date"><strong>${e.day}</strong><span>${e.month}</span></div>
+  <div><p class="event-type">${esc(e.category)}</p><h3>${esc(e.title)}</h3><p>${esc(e.location)}</p></div>
+  <button class="button outline" type="button" data-event="${index}">Event details</button>
+</article>`).join('');
+
+function showEnquiry(programId='',message=''){
+  if(detail.open)detail.close();
+  form.reset();
+  document.querySelector('#enquiry-panel').hidden=false;
+  document.querySelector('#enquiry-success').hidden=true;
+  document.querySelector('#enquiry-error').textContent='';
+  enquiry.setAttribute('aria-labelledby','enquiry-title');
+  selector.value=programId;
+  form.elements.message.value=message;
+  enquiry.showModal();
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if(!button)return;
+  if(button.dataset.close){document.getElementById(button.dataset.close).close();return;}
+  if(button.hasAttribute('data-filter')){
+    document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+    renderPrograms(button.dataset.filter);
+  }
+  if(button.hasAttribute('data-enquiry'))showEnquiry(button.dataset.enquiry||'',button.dataset.message||'');
+  if(button.dataset.program){
+    const p=programs.find(record=>record.id===button.dataset.program);
+    detailContent.innerHTML=`<p class="eyebrow"><span></span> ${esc(p.area.toUpperCase())}</p><h2 id="detail-title">${esc(p.title)}</h2><p class="muted">${p.degree} · ${p.duration}</p><p>${esc(p.details)}</p><h3>Entry requirements</h3><p>${esc(p.entry)}</p><button class="button primary" type="button" data-enquiry="${p.id}">Enquire about this programme</button>`;
+    detail.showModal();
+  }
+  if(button.hasAttribute('data-event')||button.hasAttribute('data-visit')){
+    const e=events[Number(button.dataset.event||0)];
+    detailContent.innerHTML=`<p class="eyebrow"><span></span> ${e.day} ${e.month} · ${esc(e.category.toUpperCase())}</p><h2 id="detail-title">${esc(e.title)}</h2><p class="muted">${esc(e.location)}</p><p>${esc(e.description)}</p><button class="button primary" type="button" data-enquiry data-message="Please share details about ${esc(e.title)}.">Ask about this event</button>`;
+    detail.showModal();
+  }
+});
+form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const button=form.querySelector('[type=submit]');
+  const values=new FormData(form);
+  const errorNode=document.querySelector('#enquiry-error');
+  errorNode.textContent='';button.disabled=true;button.textContent='Saving…';
+  try{
+    const result=await api('/api/enquiries',{method:'POST',body:{...Object.fromEntries(values),consent:values.has('consent')}});
+    document.querySelector('#enquiry-reference').textContent='Reference '+result.id;
+    const success=document.querySelector('#enquiry-success');
+    success.querySelector('h2').id='enquiry-success-title';
+    document.querySelector('#enquiry-panel').hidden=true;
+    success.hidden=false;
+    enquiry.setAttribute('aria-labelledby','enquiry-success-title');
+    success.querySelector('button').focus();
+  }catch(error){errorNode.textContent=error.message;}
+  finally{button.disabled=false;button.textContent='Submit enquiry';}
+});
+
+const toggle=document.querySelector('.menu-toggle');
+const navigation=document.querySelector('#main-nav');
+toggle.addEventListener('click',()=>{
+  const open=toggle.getAttribute('aria-expanded')==='true';
+  toggle.setAttribute('aria-expanded',String(!open));
+  navigation.classList.toggle('open',!open);
+});
+navigation.addEventListener('click',event=>{
+  if(event.target.closest('a')){toggle.setAttribute('aria-expanded','false');navigation.classList.remove('open');}
+});

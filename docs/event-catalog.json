@@ -1,0 +1,360 @@
+[
+  {
+    "name": "access.membership.changed.v1",
+    "producer": "01",
+    "fields": [
+      "membershipId",
+      "principalId",
+      "scopeVersion"
+    ],
+    "consumers": [
+      "21",
+      "22"
+    ]
+  },
+  {
+    "name": "institution.academic-year.activated.v1",
+    "producer": "02",
+    "fields": [
+      "academicYearId",
+      "campusId"
+    ],
+    "consumers": [
+      "06",
+      "22"
+    ]
+  },
+  {
+    "name": "website.content.published.v1",
+    "producer": "03",
+    "fields": [
+      "contentId",
+      "locale",
+      "revision"
+    ],
+    "consumers": [
+      "22"
+    ]
+  },
+  {
+    "name": "admissions.offer.accepted.v1",
+    "producer": "04",
+    "fields": [
+      "offerId",
+      "applicationId",
+      "personRef",
+      "programmeVersionId",
+      "intakeId"
+    ],
+    "consumers": [
+      "05",
+      "21",
+      "22"
+    ]
+  },
+  {
+    "name": "students.enrolled.v1",
+    "producer": "05",
+    "fields": [
+      "studentId",
+      "enrolmentId",
+      "offerId",
+      "programmeVersionId"
+    ],
+    "consumers": [
+      "12",
+      "21",
+      "22"
+    ]
+  },
+  {
+    "name": "students.graduated.v1",
+    "producer": "05",
+    "fields": [
+      "studentId",
+      "enrolmentId",
+      "graduationDate"
+    ],
+    "consumers": [
+      "23",
+      "21",
+      "22"
+    ]
+  },
+  {
+    "name": "academics.programme.published.v1",
+    "producer": "06",
+    "fields": [
+      "programmeId",
+      "programmeVersionId",
+      "effectiveFrom"
+    ],
+    "consumers": [
+      "03",
+      "04",
+      "22"
+    ]
+  },
+  {
+    "name": "registration.roster.changed.v1",
+    "producer": "07",
+    "fields": [
+      "offeringId",
+      "studentId",
+      "enrolmentId",
+      "registrationStatus"
+    ],
+    "consumers": [
+      "08",
+      "09",
+      "10",
+      "22"
+    ]
+  },
+  {
+    "name": "timetable.published.v1",
+    "producer": "08",
+    "fields": [
+      "timetableVersionId",
+      "campusId",
+      "termId"
+    ],
+    "consumers": [
+      "09",
+      "21",
+      "22"
+    ]
+  },
+  {
+    "name": "attendance.submitted.v1",
+    "producer": "09",
+    "fields": [
+      "attendanceSessionId",
+      "offeringId",
+      "termId"
+    ],
+    "consumers": [
+      "11",
+      "22"
+    ]
+  },
+  {
+    "name": "attendance.corrected.v1",
+    "producer": "09",
+    "fields": [
+      "attendanceSessionId",
+      "studentId",
+      "correctionId"
+    ],
+    "consumers": [
+      "11",
+      "22"
+    ]
+  },
+  {
+    "name": "learning.assignment.published.v1",
+    "producer": "10",
+    "fields": [
+      "assignmentId",
+      "offeringId",
+      "dueAt"
+    ],
+    "consumers": [
+      "21"
+    ]
+  },
+  {
+    "name": "exams.results.published.v1",
+    "producer": "11",
+    "fields": [
+      "examCycleId",
+      "resultsVersionId",
+      "termId"
+    ],
+    "consumers": [
+      "21",
+      "22"
+    ]
+  },
+  {
+    "name": "fees.payment.allocated.v1",
+    "producer": "12",
+    "fields": [
+      "paymentId",
+      "invoiceId",
+      "enrolmentId",
+      "amountMinor",
+      "currency"
+    ],
+    "consumers": [
+      "13",
+      "21",
+      "22"
+    ]
+  },
+  {
+    "name": "fees.invoice.issued.v1",
+    "producer": "12",
+    "fields": [
+      "invoiceId",
+      "enrolmentId",
+      "amountMinor",
+      "currency"
+    ],
+    "consumers": [
+      "13",
+      "21",
+      "22"
+    ]
+  },
+  {
+    "name": "finance.journal.posted.v1",
+    "producer": "13",
+    "fields": [
+      "journalId",
+      "sourceEventId",
+      "periodId"
+    ],
+    "consumers": [
+      "22"
+    ]
+  },
+  {
+    "name": "hr.employee.changed.v1",
+    "producer": "14",
+    "fields": [
+      "employeeId",
+      "employmentStatus"
+    ],
+    "consumers": [
+      "01",
+      "22"
+    ]
+  },
+  {
+    "name": "hr.payroll.released.v1",
+    "producer": "14",
+    "fields": [
+      "payRunId",
+      "periodId"
+    ],
+    "consumers": [
+      "13",
+      "22"
+    ]
+  },
+  {
+    "name": "library.loan.closed.v1",
+    "producer": "15",
+    "fields": [
+      "loanId",
+      "studentId",
+      "copyId"
+    ],
+    "consumers": [
+      "22"
+    ]
+  },
+  {
+    "name": "hostel.allotment.changed.v1",
+    "producer": "16",
+    "fields": [
+      "allotmentId",
+      "studentId",
+      "status"
+    ],
+    "consumers": [
+      "21",
+      "22"
+    ]
+  },
+  {
+    "name": "transport.pass.changed.v1",
+    "producer": "17",
+    "fields": [
+      "passId",
+      "studentId",
+      "routeId",
+      "status"
+    ],
+    "consumers": [
+      "21",
+      "22"
+    ]
+  },
+  {
+    "name": "procurement.goods.received.v1",
+    "producer": "18",
+    "fields": [
+      "receiptId",
+      "purchaseOrderId",
+      "campusId"
+    ],
+    "consumers": [
+      "13",
+      "22"
+    ]
+  },
+  {
+    "name": "placements.offer.recorded.v1",
+    "producer": "19",
+    "fields": [
+      "placementOfferId",
+      "studentId",
+      "driveId"
+    ],
+    "consumers": [
+      "21",
+      "22"
+    ]
+  },
+  {
+    "name": "services.certificate.issued.v1",
+    "producer": "20",
+    "fields": [
+      "certificateId",
+      "studentId",
+      "certificateType"
+    ],
+    "consumers": [
+      "21",
+      "22"
+    ]
+  },
+  {
+    "name": "comms.notice.published.v1",
+    "producer": "21",
+    "fields": [
+      "noticeId",
+      "audienceRef",
+      "publishedAt"
+    ],
+    "consumers": [
+      "22"
+    ]
+  },
+  {
+    "name": "reporting.export.ready.v1",
+    "producer": "22",
+    "fields": [
+      "exportId",
+      "reportType",
+      "expiresAt"
+    ],
+    "consumers": [
+      "21"
+    ]
+  },
+  {
+    "name": "alumni.membership.activated.v1",
+    "producer": "23",
+    "fields": [
+      "alumniId",
+      "studentId",
+      "visibility"
+    ],
+    "consumers": [
+      "22"
+    ]
+  }
+]

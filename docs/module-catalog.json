@@ -1,0 +1,233 @@
+[
+  {
+    "id": "01",
+    "slug": "identity-access",
+    "title": "Identity & access",
+    "requires": [],
+    "status": "Demo role switch only"
+  },
+  {
+    "id": "02",
+    "slug": "institution-masters",
+    "title": "Institution masters",
+    "requires": [
+      "01"
+    ],
+    "status": "Specified"
+  },
+  {
+    "id": "03",
+    "slug": "public-website",
+    "title": "Public website & content",
+    "requires": [
+      "01",
+      "02"
+    ],
+    "status": "Public demo built"
+  },
+  {
+    "id": "04",
+    "slug": "admissions-crm",
+    "title": "Admissions & CRM",
+    "requires": [
+      "01",
+      "02",
+      "06"
+    ],
+    "status": "Enquiry and review demo built"
+  },
+  {
+    "id": "05",
+    "slug": "student-records",
+    "title": "Student information system",
+    "requires": [
+      "01",
+      "02",
+      "04",
+      "06"
+    ],
+    "status": "Sample directory only"
+  },
+  {
+    "id": "06",
+    "slug": "academic-structure",
+    "title": "Academic structure",
+    "requires": [
+      "01",
+      "02"
+    ],
+    "status": "Specified"
+  },
+  {
+    "id": "07",
+    "slug": "course-registration",
+    "title": "Course registration",
+    "requires": [
+      "05",
+      "06"
+    ],
+    "status": "Specified"
+  },
+  {
+    "id": "08",
+    "slug": "timetable",
+    "title": "Timetable & resources",
+    "requires": [
+      "02",
+      "06",
+      "07"
+    ],
+    "status": "Specified"
+  },
+  {
+    "id": "09",
+    "slug": "attendance",
+    "title": "Attendance",
+    "requires": [
+      "07",
+      "08"
+    ],
+    "status": "Faculty demo marks one SQLite roster"
+  },
+  {
+    "id": "10",
+    "slug": "learning-lms",
+    "title": "Learning & LMS",
+    "requires": [
+      "01",
+      "07"
+    ],
+    "status": "Specified"
+  },
+  {
+    "id": "11",
+    "slug": "exams-results",
+    "title": "Examinations & results",
+    "requires": [
+      "06",
+      "07",
+      "09",
+      "12"
+    ],
+    "status": "Specified"
+  },
+  {
+    "id": "12",
+    "slug": "fees-scholarships",
+    "title": "Fees & scholarships",
+    "requires": [
+      "02",
+      "05"
+    ],
+    "status": "Sample fee balances only"
+  },
+  {
+    "id": "13",
+    "slug": "finance-accounting",
+    "title": "Finance & accounting",
+    "requires": [
+      "02",
+      "12"
+    ],
+    "status": "Specified"
+  },
+  {
+    "id": "14",
+    "slug": "hr-payroll",
+    "title": "HR & payroll",
+    "requires": [
+      "01",
+      "02"
+    ],
+    "status": "Specified"
+  },
+  {
+    "id": "15",
+    "slug": "library",
+    "title": "Library",
+    "requires": [
+      "02",
+      "05"
+    ],
+    "status": "Specified"
+  },
+  {
+    "id": "16",
+    "slug": "hostel-mess",
+    "title": "Hostel & mess",
+    "requires": [
+      "02",
+      "05"
+    ],
+    "status": "Specified"
+  },
+  {
+    "id": "17",
+    "slug": "transport",
+    "title": "Transport",
+    "requires": [
+      "02",
+      "05"
+    ],
+    "status": "Specified"
+  },
+  {
+    "id": "18",
+    "slug": "procurement-assets",
+    "title": "Procurement & assets",
+    "requires": [
+      "02",
+      "13"
+    ],
+    "status": "Specified"
+  },
+  {
+    "id": "19",
+    "slug": "placements",
+    "title": "Placements & internships",
+    "requires": [
+      "05",
+      "06"
+    ],
+    "status": "Specified"
+  },
+  {
+    "id": "20",
+    "slug": "student-services",
+    "title": "Student services",
+    "requires": [
+      "01",
+      "05"
+    ],
+    "status": "Specified"
+  },
+  {
+    "id": "21",
+    "slug": "communications",
+    "title": "Communication",
+    "requires": [
+      "01",
+      "02"
+    ],
+    "status": "Sample announcements only"
+  },
+  {
+    "id": "22",
+    "slug": "reporting-accreditation",
+    "title": "Reporting & accreditation",
+    "requires": [
+      "02"
+    ],
+    "status": "Specified"
+  },
+  {
+    "id": "23",
+    "slug": "alumni",
+    "title": "Alumni & engagement",
+    "requires": [
+      "01",
+      "05"
+    ],
+    "status": "Specified"
+  }
+]

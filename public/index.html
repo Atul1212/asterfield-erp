@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Explore programmes, campus life and admissions at Asterfield College.">
+  <meta name="theme-color" content="#391b28">
+  <title>Asterfield College | An education for what’s next</title>
+  <link rel="icon" href="/crest.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/site.css">
+  <script type="module" src="/site.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="utility"><div class="wrap utility-inner"><span><i data-icon="pin"></i> Pune, India</span><div><a href="#news">News & events</a><a href="#contact">Contact</a><a class="utility-portal" href="/portal"><i data-icon="lock"></i> Campus portal</a></div></div></div>
+  <header class="header"><div class="wrap header-inner">
+    <a class="brand" href="/" aria-label="Asterfield College home"><img src="/crest.svg" width="42" height="48" alt=""><span>Asterfield<b>COLLEGE</b></span></a>
+    <button type="button" class="menu-toggle" aria-controls="main-nav" aria-expanded="false"><i data-icon="menu"></i> <span>Menu</span></button>
+    <nav id="main-nav" aria-label="Main navigation"><a href="#about">About</a><a href="#academics">Academics</a><a href="#admissions">Admissions</a><a href="#campus">Campus life</a></nav>
+    <button type="button" class="button primary header-action" data-enquiry>Enquire for 2027</button>
+  </div></header>
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title"><div class="wrap hero-grid">
+      <div class="hero-content">
+        <p class="eyebrow"><span></span> ADMISSIONS 2027</p>
+        <h1 id="hero-title">An education<br class="desktop-break"> for <em>what’s next.</em></h1>
+        <p>Find your direction at Asterfield. Learn across disciplines, build things that matter, and discover what you’re capable of.</p>
+        <div class="hero-actions"><a class="button primary" href="#academics">Explore programmes</a><button type="button" class="button outline" data-visit>Plan a visit</button></div>
+        <div class="hero-note"><i data-icon="spark"></i> Liberal education. Real-world practice.</div>
+      </div>
+      <figure class="hero-visual"><img src="/images/campus.webp" alt="Illustrated Asterfield campus, with students on the steps of the sandstone academic building" width="1464" height="1075" fetchpriority="high"><figcaption><i data-icon="pin"></i> THE QUADRANGLE <span>MAIN CAMPUS</span></figcaption></figure>
+    </div></section>
+    <section class="facts" aria-label="Campus at a glance"><div class="wrap facts-grid">
+      <div><i data-icon="users"></i><p><strong>2,480</strong><span>Students on campus</span></p></div>
+      <div><i data-icon="cap"></i><p><strong>4</strong><span>Academic schools</span></p></div>
+      <div><i data-icon="briefcase"></i><p><strong>35+</strong><span>Industry partners</span></p></div>
+      <div><i data-icon="shapes"></i><p><strong>24</strong><span>Student clubs</span></p></div>
+    </div></section>
+    <section class="section programmes" id="academics" aria-labelledby="program-title"><div class="wrap">
+      <div class="section-top"><div><p class="eyebrow"><span></span> ACADEMICS</p><h2 id="program-title">Find your programme.</h2></div><p>Explore pathways across technology, business, design and the humanities.</p></div>
+      <div class="filters" aria-label="Filter programmes">
+        <button class="filter" type="button" data-filter="All" aria-pressed="true">All programmes</button>
+        <button class="filter" type="button" data-filter="Undergraduate" aria-pressed="false">Undergraduate</button>
+        <button class="filter" type="button" data-filter="Postgraduate" aria-pressed="false">Postgraduate</button>
+      </div>
+      <p id="filter-status" class="sr" aria-live="polite"></p><div class="program-grid" id="program-grid"></div>
+    </div></section>
+    <section class="section campus" id="about"><div class="wrap campus-grid">
+      <div class="campus-image" role="img" aria-label="Asterfield campus courtyard illustration"></div>
+      <div id="campus" class="campus-copy"><p class="eyebrow"><span></span> LIFE AT ASTERFIELD</p><h2>Learn everywhere.</h2><p>Asterfield brings four schools together around one campus. Spend a morning in a seminar, an afternoon in a studio, and an evening with the people who make college feel like home.</p>
+      <details><summary>Clubs & student societies</summary><p>Join student groups in theatre, robotics, sport, community service or student journalism.</p></details>
+      <details><summary>Housing & student support</summary><p>Explore on-campus housing, academic advising, accessibility support and counselling through student services.</p></details>
+      <details><summary>Library, labs & studios</summary><p>Use the library reading rooms, computing labs and shared studios for coursework and independent projects.</p></details></div>
+    </div></section>
+    <section class="section events" id="news"><div class="wrap">
+      <div class="section-top"><div><p class="eyebrow"><span></span> COLLEGE CALENDAR</p><h2>What’s on campus.</h2></div><p>Join a campus tour, see student work or meet the admissions team online.</p></div>
+      <div id="event-list" class="event-list"></div>
+    </div></section>
+    <section class="admissions" id="admissions"><div class="wrap admissions-inner"><div><p class="eyebrow"><span></span> YOUR NEXT STEP</p><h2>Make Asterfield yours.</h2><p>Tell us which programme you’re considering. Start with an enquiry about entry requirements, scholarships or a campus visit.</p></div><button class="button light" type="button" data-enquiry>Start an admissions enquiry</button></div></section>
+  </main>
+  <footer id="contact" class="footer"><div class="wrap foot-grid"><a class="brand" href="/"><img src="/crest.svg" width="42" height="48" alt=""><span>Asterfield<b>COLLEGE</b></span></a><div><strong>Explore</strong><a href="#academics">Programmes</a><a href="#news">Events</a><a href="#admissions">Admissions</a></div><div><strong>Campus access</strong><a href="/portal">Student, faculty and staff portal</a><button class="text-button" data-enquiry>Contact admissions</button></div><p>Fictional college demonstration. Programmes, dates and campus data are illustrative.</p></div></footer>
+  <dialog id="detail-dialog" class="dialog" aria-labelledby="detail-title"><button type="button" class="dialog-close icon-button" data-close="detail-dialog" aria-label="Close details"><i data-icon="close"></i></button><div id="detail-content"></div></dialog>
+  <dialog id="enquiry-dialog" class="dialog" aria-labelledby="enquiry-title">
+    <button type="button" class="dialog-close icon-button" data-close="enquiry-dialog" aria-label="Close enquiry"><i data-icon="close"></i></button>
+    <div id="enquiry-panel"><p class="eyebrow"><span></span> ASTERFIELD ADMISSIONS</p><h2 id="enquiry-title">Start an enquiry</h2><p class="muted">This demo saves to a local database. Use sample contact details.</p>
+    <form id="enquiry-form">
+      <label>Full name<input name="name" autocomplete="name" required minlength="2" maxlength="80" placeholder="e.g. Priya Sharma"></label>
+      <label>Email address<input name="email" type="email" autocomplete="email" required maxlength="160" placeholder="priya@example.test"></label>
+      <label>Programme<select name="programId" required id="programme-select"></select></label>
+      <label>Your question <span class="muted">(optional)</span><textarea name="message" rows="3" maxlength="1000" placeholder="Ask about the course, scholarships or a campus visit"></textarea></label>
+      <label class="check-label"><input type="checkbox" name="consent" required> I agree to save these sample details in this local demo.</label>
+      <p class="form-error" id="enquiry-error" role="alert"></p><button class="button primary" type="submit">Submit enquiry</button>
+    </form></div>
+    <div id="enquiry-success" hidden><p class="eyebrow"><span></span> ENQUIRY RECEIVED</p><h2>Thank you.</h2><p>Your enquiry is now in the admissions queue.</p><p id="enquiry-reference" class="reference"></p><button class="button primary" type="button" data-close="enquiry-dialog">Done</button></div>
+  </dialog>
+</body>
+</html>
