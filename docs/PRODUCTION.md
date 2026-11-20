@@ -13,4 +13,6 @@ The service uses [openid-client authorization-code validation](https://github.co
 
 ## Render web service
 
+Use `/livez` as Render’s Health Check Path. If any required identity or database setting is blank, the Render process starts a setup listener and logs the missing variable names. Only liveness returns 200. The site, authentication, API and database readiness routes return 503 until restart with a complete configuration. Invalid or unreachable configured dependencies still fail startup. Use `/healthz` for application readiness monitoring against the canonical host.
+
 Use `npm ci --omit=dev` as the build command and `npm start` as the start command. Render supplies the HTTPS origin and port. For a custom domain, set `APP_ORIGIN` to its HTTPS origin and register that host's `/auth/callback` with the provider. Add `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `DATABASE_URL` in the service's Environment panel. Apply the schema before deploying and use a PostgreSQL endpoint with a certificate that the service can validate. See [Render default environment variables](https://render.com/docs/environment-variables) and [web service port binding](https://render.com/docs/web-services#port-binding).

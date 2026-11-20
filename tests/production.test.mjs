@@ -5,6 +5,19 @@ import {PGlite} from '@electric-sql/pglite';
 import {identityStore} from '../production/identity.mjs';
 import {productionServer} from '../production/http.mjs';
 import {readConfig} from '../production/config.mjs';
+import {setupServer} from '../production/setup.mjs';
+
+test('setup listener answers probes but keeps production data and login unavailable', async t=>{
+  const server=setupServer();
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const base='http://127.0.0.1:'+server.address().port;
+  for (const [path,status] of [['/livez',200],['/',503],['/auth/login',503],['/api/enquiries',503],['/healthz',503]]) {
+    const response=await fetch(base+path);
+    assert.equal(response.status,status,path);
+    await response.text();
+  }
+});
 
 test('production refuses HTTP and missing provider configuration',()=>{
   assert.throws(()=>readConfig({APP_ORIGIN:'http://localhost'}),/HTTPS/);

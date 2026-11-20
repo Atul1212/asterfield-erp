@@ -15,6 +15,7 @@ export function productionServer({origin, store, oidc, ready, log = console}) {
         'X-Content-Type-Options':'nosniff',...headers});
       res.end(body);
     };
+    if (req.method==='GET' && req.url==='/livez') return send(200,'ok',{'Content-Type':'text/plain; charset=utf-8'});
     if (req.headers.host!==origin.host || !req.url?.startsWith('/') || req.url.startsWith('//')) return send(400);
     const url = new URL(req.url,origin);
     if (url.origin!==origin.origin) return send(400);
