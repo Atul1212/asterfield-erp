@@ -10,3 +10,7 @@ The production entry point currently provides institutional sign-in, active camp
 6. Verify successful sign-in, a blocked unassigned user, correct campus scope, logout and revocation against the real provider before rollout.
 
 The service uses [openid-client authorization-code validation](https://github.com/panva/openid-client/blob/main/docs/functions/authorizationCodeGrant.md) with PKCE, state and nonce. The test suite exercises PostgreSQL SQL through PGlite and supplies a mock identity provider adapter. Institution management screens, invitations, delegated role administration, an MFA claim enforcement policy and business APIs remain later work.
+
+## Render web service
+
+Use `npm ci --omit=dev` as the build command and `npm start` as the start command. Render supplies the HTTPS origin and port. For a custom domain, set `APP_ORIGIN` to its HTTPS origin and register that host's `/auth/callback` with the provider. Add `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` and `DATABASE_URL` in the service's Environment panel. Apply the schema before deploying and use a PostgreSQL endpoint with a certificate that the service can validate. See [Render default environment variables](https://render.com/docs/environment-variables) and [web service port binding](https://render.com/docs/web-services#port-binding).

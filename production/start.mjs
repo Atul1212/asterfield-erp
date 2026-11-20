@@ -28,5 +28,5 @@ const oidc = {
   }
 };
 const app=productionServer({origin:config.origin,store:identityStore(pool),oidc,ready});
-app.listen(config.port,'127.0.0.1',()=>console.log('Production identity listening on loopback'));
+app.listen(config.port,config.bindHost,()=>console.log(`Production identity listening on ${config.bindHost}:${config.port}`));
 for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>app.close(async()=>{await pool.end();}));

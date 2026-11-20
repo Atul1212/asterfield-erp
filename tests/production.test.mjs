@@ -11,6 +11,19 @@ test('production refuses HTTP and missing provider configuration',()=>{
   assert.throws(()=>readConfig({APP_ORIGIN:'https://erp.example.test'}),/OIDC_ISSUER/);
 });
 
+test('Render uses its HTTPS service URL and port unless an origin is configured',()=>{
+  const env={RENDER:'true',RENDER_EXTERNAL_URL:'https://erp.onrender.com',PORT:'10000',
+    OIDC_ISSUER:'https://id.example.test',OIDC_CLIENT_ID:'erp',OIDC_CLIENT_SECRET:'test',
+    DATABASE_URL:'postgres://erp@db.example.test/erp'};
+  const config=readConfig(env);
+  assert.equal(config.origin.origin,'https://erp.onrender.com');
+  assert.equal(config.port,10000);
+  assert.equal(config.bindHost,'0.0.0.0');
+  assert.equal(readConfig({...env,APP_ORIGIN:'https://college.example.test'}).origin.origin,'https://college.example.test');
+  assert.throws(()=>readConfig({...env,RENDER_EXTERNAL_URL:'http://erp.onrender.com'}),/HTTPS/);
+  assert.throws(()=>readConfig({...env,RENDER:undefined}),/APP_ORIGIN/);
+});
+
 test('production identity and URL boundary with real PostgreSQL queries', async t=>{
   const db = new PGlite();
   t.after(()=>db.close());

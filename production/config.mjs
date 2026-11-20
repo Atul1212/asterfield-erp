@@ -3,7 +3,8 @@ export function readConfig(env) {
     if (!env[key]?.trim()) throw new Error('Missing ' + key);
     return env[key];
   }
-  const origin = new URL(required('APP_ORIGIN'));
+  const onRender = env.RENDER === 'true';
+  const origin = new URL(env.APP_ORIGIN?.trim() || (onRender && env.RENDER_EXTERNAL_URL?.trim()) || required('APP_ORIGIN'));
   if (origin.protocol !== 'https:' || origin.href !== origin.origin + '/') {
     throw new Error('APP_ORIGIN must be an HTTPS origin without a path');
   }
@@ -17,6 +18,6 @@ export function readConfig(env) {
   if (!['postgresql:', 'postgres:'].includes(database.protocol)) throw new Error('Invalid DATABASE_URL scheme');
   // Force TLS with certificate validation. Do not let URL options override it.
   if ([...database.searchParams.keys()].some(key => key.startsWith('ssl'))) throw new Error('Use DATABASE_CA_FILE for custom TLS trust');
-  return { origin, issuer, port, database: database.href, caFile: env.DATABASE_CA_FILE,
+  return { origin, issuer, port, bindHost: onRender ? '0.0.0.0' : '127.0.0.1', database: database.href, caFile: env.DATABASE_CA_FILE,
     clientId: required('OIDC_CLIENT_ID'), clientSecret: required('OIDC_CLIENT_SECRET') };
 }
