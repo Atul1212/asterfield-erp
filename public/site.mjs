@@ -6,6 +6,13 @@ const grid=document.querySelector('#program-grid');
 const detail=document.querySelector('#detail-dialog');
 const enquiry=document.querySelector('#enquiry-dialog');
 const hostedPublic=document.body.hasAttribute('data-hosted-public');
+if(hostedPublic){
+  const share=document.querySelector('#footer-share');
+  const homepage=encodeURIComponent(new URL('/',location.origin).href);
+  share.querySelector('[data-share="whatsapp"]').href='https://wa.me/?text='+homepage;
+  share.querySelector('[data-share="linkedin"]').href='https://www.linkedin.com/sharing/share-offsite/?url='+homepage;
+  share.hidden=false;
+}
 const form=document.querySelector('#enquiry-form');
 const detailContent=document.querySelector('#detail-content');
 const selector=document.querySelector('#programme-select');

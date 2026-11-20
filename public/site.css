@@ -31,3 +31,16 @@
 .campus-nav-links a{display:block;padding:9px 12px;border-radius:5px;white-space:nowrap}
 .campus-nav-links a:hover,.campus-nav-links a:focus-visible{background:var(--cream)}
 @media(max-width:760px){.campus-nav-links{position:static;margin-top:6px;padding:0 0 0 8px;border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none}}
+.footer h2{margin:0 0 8px;font-family:var(--sans);font-size:.95rem}
+.footer ul{margin:0;padding:0;list-style:none}
+.footer li+li{margin-top:6px}
+.footer address{margin:0 0 7px;font-style:normal;color:#f0d7df;font-size:.86rem}
+.footer a:hover,.footer button:hover{text-decoration:underline;text-underline-offset:4px}
+.footer :focus-visible{outline-color:#ffead0}
+.footer .footer-intro{max-width:30ch;margin-top:12px}
+.footer .footer-contact{margin:12px 0 8px;overflow-wrap:anywhere}
+.footer .footer-share{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.footer .footer-share a{padding:5px 8px;border:1px solid #ffffff38;border-radius:5px;font-size:.77rem}
+.footer-bottom{display:flex;justify-content:space-between;align-items:baseline;gap:16px;border-top:1px solid #ffffff38;margin-top:24px;padding-top:10px}
+.footer-bottom a{flex:none}
+@media(max-width:490px){.footer-bottom{align-items:flex-start;flex-direction:column;gap:4px}}
