@@ -31,6 +31,7 @@ async function input(req) {
 }
 
 export function createApp(filename) {
+  if (process.env.NODE_ENV==='production') throw new Error('Use npm start for the production ERP entry point.');
   const db=createDatabase(filename);
   const sessions=new Map(), updates=new Set();
   function notifyAdmissions(){

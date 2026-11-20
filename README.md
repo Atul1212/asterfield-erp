@@ -4,6 +4,8 @@ Local first build for a fictional multi-campus college. The public college site 
 
 ## Run locally
 
+For institutional sign-in and campus membership setup, see [production deployment](docs/PRODUCTION.md). The local demo instructions below are for development.
+
 Install Node.js 24.12 or a newer 24.x release. In this folder:
 
 ```bash

@@ -10,4 +10,4 @@
 | Other modules | Specs and contracts only. See the catalog for the exact status. |
 | Infrastructure | Local source and test fixtures. Managed PostgreSQL, production identity, file storage, deployment and migration are separate production work. |
 
-Next production milestone: **01 Identity & access**, then **02 Institution masters** and **06 Academic structure**. Keep demo seed data isolated while introducing the production context. Update this file after each module check-in.
+Module 01 now has a separate production entry point with OIDC sign-in, PostgreSQL sessions, campus-scoped membership reads and audit records. See [production deployment](PRODUCTION.md) for configuration and the staging verification gate. The demo remains available for development. Next deliver delegated identity administration, Institution Masters and Academic Structure before integrating real Admissions.
