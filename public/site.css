@@ -24,3 +24,10 @@
 .admissions-faq{padding:20px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
 .admissions-faq h3{font-family:var(--serif);font-size:1.3rem}
 .admissions-faq .feature-details{margin-top:12px}
+.campus-nav{position:relative}
+.campus-nav summary{cursor:pointer;white-space:nowrap}
+.campus-nav[open] summary{color:var(--wine)}
+.campus-nav-links{position:absolute;z-index:6;top:calc(100% + 10px);right:0;min-width:178px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--paper);box-shadow:0 8px 22px #291f2320}
+.campus-nav-links a{display:block;padding:9px 12px;border-radius:5px;white-space:nowrap}
+.campus-nav-links a:hover,.campus-nav-links a:focus-visible{background:var(--cream)}
+@media(max-width:760px){.campus-nav-links{position:static;margin-top:6px;padding:0 0 0 8px;border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none}}

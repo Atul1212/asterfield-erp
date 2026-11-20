@@ -16,7 +16,17 @@
   <header class="header"><div class="wrap header-inner">
     <a class="brand" href="/" aria-label="Asterfield College home"><img src="/crest.svg" width="42" height="48" alt=""><span>Asterfield<b>COLLEGE</b></span></a>
     <button type="button" class="menu-toggle" aria-controls="main-nav" aria-expanded="false"><i data-icon="menu"></i> <span>Menu</span></button>
-    <nav id="main-nav" aria-label="Main navigation"><a href="#about">About</a><a href="#academics">Academics</a><a href="#applicant-guide">Admissions</a><a href="#facilities">Campus life</a></nav>
+    <nav id="main-nav" aria-label="Main navigation">
+      <a href="#about">About</a><a href="#academics">Academics</a><a href="#applicant-guide">Admissions</a>
+      <details class="campus-nav" id="campus-nav">
+        <summary>Campus life</summary>
+        <div class="campus-nav-links">
+          <a href="#facilities">Facilities</a>
+          <a href="#student-support">Student support</a>
+          <a href="#career-support">Career support</a>
+        </div>
+      </details>
+    </nav>
     <button type="button" class="button primary header-action" data-enquiry>Enquire for 2027</button>
   </div></header>
   <main id="main">
@@ -59,8 +69,8 @@
         <article class="programme"><span class="tile-icon business"><i data-icon="code"></i></span><h3>Labs & design studios</h3><p>Build and present work in teaching labs and studios for computing, visual communication and product projects.</p><details class="feature-details"><summary>How access works</summary><p>Course sessions use timetabled spaces. Ask your department about induction, equipment booking and supervised project time.</p></details></article>
         <article class="programme"><span class="tile-icon design"><i data-icon="shapes"></i></span><h3>Clubs & recreation</h3><p>Get involved in student-led theatre, sport, robotics and community service alongside your classes.</p><details class="feature-details"><summary>Find a group</summary><p>Explore societies at orientation or attend a campus event to meet members before you join.</p></details></article>
         <article class="programme"><span class="tile-icon humanities"><i data-icon="pin"></i></span><h3>Housing & commuting</h3><p>Compare residence life and commuting when you plan your first term. Housing applications depend on availability.</p><details class="feature-details"><summary>Questions for a campus visit</summary><p>Ask about room options, meal arrangements, accessible facilities and suggested transport routes.</p></details></article>
-        <article class="programme"><span class="tile-icon"><i data-icon="users"></i></span><h3>Advising & wellbeing</h3><p>Find help with course decisions, the transition to college and personal concerns. Students can ask about accessibility support.</p><details class="feature-details"><summary>Where to start</summary><p>Contact student services for an appointment or ask your academic adviser to direct you to the right team.</p></details></article>
-        <article class="programme"><span class="tile-icon business"><i data-icon="briefcase"></i></span><h3>Internships & career support</h3><p>Prepare for work through project portfolios, CV feedback, interview practice and guidance on internship opportunities.</p><details class="feature-details"><summary>Prepare for an application</summary><p>Collect examples from coursework and projects, discuss roles that fit your interests and check each listing’s eligibility before applying.</p></details></article>
+        <article class="programme" id="student-support"><span class="tile-icon"><i data-icon="users"></i></span><h3>Advising & wellbeing</h3><p>Find help with course decisions, the transition to college and personal concerns. Students can ask about accessibility support.</p><details class="feature-details"><summary>Where to start</summary><p>Contact student services for an appointment or ask your academic adviser to direct you to the right team.</p></details></article>
+        <article class="programme" id="career-support"><span class="tile-icon business"><i data-icon="briefcase"></i></span><h3>Internships & career support</h3><p>Prepare for work through project portfolios, CV feedback, interview practice and guidance on internship opportunities.</p><details class="feature-details"><summary>Prepare for an application</summary><p>Collect examples from coursework and projects, discuss roles that fit your interests and check each listing’s eligibility before applying.</p></details></article>
       </div>
     </div></section>
     <section class="section events" id="news"><div class="wrap">

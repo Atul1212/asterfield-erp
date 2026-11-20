@@ -84,11 +84,26 @@ form.addEventListener('submit',async event=>{
 
 const toggle=document.querySelector('.menu-toggle');
 const navigation=document.querySelector('#main-nav');
+const campusNav=document.querySelector('#campus-nav');
 toggle.addEventListener('click',()=>{
   const open=toggle.getAttribute('aria-expanded')==='true';
+  if(open)campusNav.open=false;
   toggle.setAttribute('aria-expanded',String(!open));
   navigation.classList.toggle('open',!open);
 });
 navigation.addEventListener('click',event=>{
-  if(event.target.closest('a')){toggle.setAttribute('aria-expanded','false');navigation.classList.remove('open');}
+  if(event.target.closest('a')){
+    campusNav.open=false;
+    toggle.setAttribute('aria-expanded','false');
+    navigation.classList.remove('open');
+  }
+});
+document.addEventListener('click',event=>{
+  if(!campusNav.contains(event.target))campusNav.open=false;
+});
+campusNav.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&campusNav.open){
+    campusNav.open=false;
+    campusNav.querySelector('summary').focus();
+  }
 });
