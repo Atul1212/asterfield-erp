@@ -17,7 +17,7 @@ const assets = new Map([
 export function sendPublic(res,status,type,body,method) {
   res.writeHead(status, {
     'Content-Type':type,
-    'Cache-Control':'no-cache',
+    'Cache-Control':'no-store',
     'Content-Security-Policy':"default-src 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'none'; base-uri 'none'",
     'X-Content-Type-Options':'nosniff',
     'Referrer-Policy':'no-referrer',
