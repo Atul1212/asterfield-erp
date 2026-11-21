@@ -1,6 +1,6 @@
 # 02 · Institution masters
 
-Current delivery: **Specified**. This spec describes the production slice. Shared rules are in [architecture](../../ARCHITECTURE.md), [permissions](../../PERMISSIONS.md), and [integration contracts](../../INTEGRATION.md).
+Current delivery: **Local editable workspace and production specification**. The Super Admin can create and update campuses, departments and academic years in SQLite. Department and academic year records can link to a campus. Changes retain before/after history and actor. Active academic years cannot overlap within the same campus, or with an institution-wide year. Archiving a campus with active children is rejected. The production owner service, delegated campus access and cross-module business references remain to be built. Shared rules are in [architecture](../../ARCHITECTURE.md), [permissions](../../PERMISSIONS.md), and [integration contracts](../../INTEGRATION.md).
 
 ## Scope and data ownership
 
@@ -12,7 +12,7 @@ Directly required by: [03 Public website & content](../03-public-website/README.
 
 ## Workflow and state
 
-Registrar creates the institution hierarchy; activates a non-overlapping academic year; downstream records use stable scoped IDs. Retire catalogs with reference checks.
+Registrar creates the institution hierarchy; activates a non-overlapping academic year; downstream records use stable scoped IDs. Retire catalogs with reference checks. The local screen allows campus and department codes/names to be updated, and academic years can be institution-wide or campus-specific. Existing records keep their numeric IDs across changes.
 
 **Lifecycle:** Draft → Active → Retired. Enforce transitions in the owner service. Where this spec requires approval, persist the actor, decision, effective time and reason as part of the change.
 

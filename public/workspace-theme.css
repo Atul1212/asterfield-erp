@@ -1,0 +1,165 @@
+/* The college website owns the palette. This layer covers every ERP route. */
+.portal-body {
+  --ink:#291f23; --muted:#66585e; --nav:#351b29; --accent:#753548;
+  --paper:#f9f4eb; --line:#e6ddd4; --wine:#753548; --wine-dark:#351b29;
+  --cream:#f9f4eb; --gold:#b17b45;
+  background:var(--cream); color:var(--ink);
+}
+.portal-body .office-rail {background:linear-gradient(155deg,#552b3a,var(--wine-dark) 58%,#291721);color:#fff8f0}
+.portal-body .office-rail .rail-campus,.portal-body .rail-foot a,.portal-body .erp-subtree {border-color:#805c67}
+.portal-body .office-rail nav a,.portal-body .rail-foot :is(a,button),.portal-body .rail-module-row button {color:#fff5ec}
+.portal-body .office-rail nav a[aria-current=page],.portal-body .office-rail nav a[aria-current=page]:hover {background:#f0d9b7;color:var(--wine-dark)}
+.portal-body .office-rail nav a:hover,.portal-body .rail-foot :is(a,button):hover,
+.portal-body .erp-subtree summary:hover,.portal-body .rail-module-row button:hover {background:#704659;color:white}
+.portal-body .office-rail nav>small,.portal-body .rail-campus small,.portal-body .office-brand small,
+.portal-body .erp-subtree details>summary,.portal-body .erp-subtree summary span,
+.portal-body .erp-subtree a small {color:#e4ccc8}
+.portal-body .rail-campus>svg {color:#e6b873}
+.portal-body .office-rail nav {scrollbar-color:#ae8290 transparent}
+.portal-body .office-bar {background:#fffdfa;border-color:var(--line)}
+.portal-body .office-person .person-icon,.portal-body .module-tile-top i {background:#f3e5e5;color:var(--wine)}
+.portal-body .workspace-search,.portal-body .desk-mini {background:#fffdfa;color:var(--ink);border-color:var(--line)}
+.portal-body .workspace-search kbd {background:#f7efe8;border-color:var(--line)}
+.portal-body .sample-bar,.portal-body .sample-bar button,.portal-body .crumb {color:var(--muted)}
+.portal-body .sample-bar i {background:var(--gold);border-color:#8b6133}
+.portal-body .office-content :is(.dash-panel,.desk-card,.module-tile,.metric-tile,.panel,.directory-mast,.desk-mast),
+.portal-body .login-content .access-card {background-color:#fffdfa;border-color:var(--line);color:var(--ink)}
+.portal-body .office-content .panel h2,.portal-body .desk-card h2,
+.portal-body .screen-title h1,.portal-body .desk-title h1,
+.portal-body .graph-heading h2,.portal-body .access-card h1 {color:var(--wine-dark)}
+.portal-body .screen-title>small,.portal-body .panel-kicker,.portal-body .graph-heading p,
+.portal-body .desk-context,.portal-body .desk-card>header a,
+.portal-body .module-tile footer b {color:var(--wine)}
+.portal-body .directory-mast {background:linear-gradient(110deg,#512b39,#753548);color:white;border-color:#753548}
+.portal-body .directory-mast p,.portal-body .directory-mast span,.portal-body .directory-fact small {color:#f4e5db}
+.portal-body .directory-mast h1 {color:white}
+.portal-body .directory-fact {border-color:#af8996}
+.portal-body .module-tile:hover,.portal-body .camp-stat:hover {background:#fcf6ef;border-color:#c9aa9b}
+.portal-body .module-tile-top small,.portal-body .module-tile footer,
+.portal-body .desk-title p,.portal-body .desk-meta {color:var(--muted)}
+.portal-body .module-desk {--family:var(--wine);--family-light:#f4e8e8}
+.portal-body .module-desk.family-1 {--family:#89562c;--family-light:#f6ecdf}
+.portal-body .module-desk.family-2 {--family:#4b674e;--family-light:#eaf0e6}
+.portal-body .module-desk.family-3 {--family:#9a543e;--family-light:#f7ebe5}
+.portal-body .module-desk.family-4 {--family:#76516e;--family-light:#f3e9f0}
+.portal-body .desk-mast {background:linear-gradient(108deg,#fffdfa 18%,var(--family-light))}
+.portal-body .desk-tabs {border-color:var(--line)}
+.portal-body .desk-tabs a {color:var(--muted)}
+.portal-body .desk-tabs a[aria-current=page] {color:var(--family);background:var(--family-light);border-color:var(--family)}
+.portal-body .desk-primary,.portal-body .office-content .button.primary,
+.portal-body .login-content .button.primary {background:var(--wine);border-color:var(--wine);color:white}
+.portal-body .desk-primary:hover,.portal-body .office-content .button.primary:hover,
+.portal-body .login-content .button.primary:hover {background:var(--wine-dark)}
+.portal-body .office-content .button.outline,.portal-body .login-content .button.outline,
+.portal-body .board-lane button {background:#fffdfa;border-color:#cbb7aa;color:var(--wine)}
+.portal-body .office-content :is(.control,.week-control),.portal-body .login-content .control,
+.portal-body .register-filters :is(input,select),.portal-body .matrix-tools :is(input,select) {background:#fffdfa;border-color:#cbbdb3;color:var(--ink)}
+.portal-body .feature-details summary,.portal-body .access-audit,.portal-body .chart-data a,
+.portal-body .record-list a,.portal-body .agenda a,.portal-body .req-row a,
+.portal-body .register td a,.portal-body .graph-records a {color:var(--wine)}
+.portal-body .register th,.portal-body .board-lane {background:#f7efe7;color:var(--muted)}
+.portal-body .register td,.portal-body .register th,.portal-body .board-lane article {border-color:var(--line)}
+.portal-body .register-state,.portal-body .record-state,.portal-body .corner-count,
+.portal-body .req-row small {background:#f4e8e8;color:var(--wine)}
+.portal-body .office-content .queue-summary,.portal-body .student-summary {background:var(--wine-dark);color:#fff8f0;border-color:#5b3443}
+.portal-body .queue-summary h2,.portal-body .student-summary h2 {color:white}
+.portal-body .queue-summary>header svg,.portal-body .queue-summary>a {color:#e5bc8d}
+.portal-body .queue-track {stroke:#795664}
+.portal-body .queue-arc.arc-0 {stroke:#d7a1ac}.portal-body .queue-arc.arc-1 {stroke:#dcb378}
+.portal-body .queue-arc.arc-2 {stroke:#bfb0d1}
+.portal-body .stage-0 {background:#d7a1ac}.portal-body .stage-1 {background:#dcb378}
+.portal-body .stage-2 {background:#bfb0d1}
+.portal-body .queue-next {border-color:#795664}
+.portal-body .student-summary a {background:#5b3a49;border-color:#cda97a}
+.portal-body .module-chart {background:#fffdfa;border-color:var(--line)}
+.portal-body .module-chart::before {background:linear-gradient(160deg,var(--family-light,#f4e8e8),#fffdfa 75%)}
+.portal-body .graph-heading h2,.portal-body .ring-layout svg text {color:var(--ink);fill:var(--ink)}
+.portal-body .graph-heading p i {background:var(--wine);box-shadow:0 0 0 3px #75354825}
+.portal-body .graph-total span,.portal-body .graph-caption,.portal-body .ring-layout svg .ring-total {color:var(--muted);fill:var(--muted)}
+.portal-body .module-chart .chart-pick {color:var(--ink)}
+.portal-body .module-chart .chart-pick:hover,.portal-body .module-chart .chart-pick[aria-pressed=true] {background:#f9eee9;border-color:#d8c4ba}
+.portal-body .module-chart .tone-0 {--tone:#753548}
+.portal-body .module-chart .tone-1 {--tone:#b17b45}
+.portal-body .module-chart .tone-2 {--tone:#56755b}
+.portal-body .module-chart .tone-3 {--tone:#98604c}
+.portal-body .module-chart .tone-4 {--tone:#795674}
+.portal-body .module-chart .tone-5 {--tone:#927849}
+.portal-body .column-track {fill:#efe5da}
+.portal-body .tile-plot button {background:#fbf6ef;border-color:var(--line)}
+.portal-body .tile-plot button:hover,.portal-body .tile-plot button[aria-pressed=true] {background:#f4e8e4;border-color:#cdaea6}
+.portal-body .local-distribution summary {border-color:var(--line)}
+.portal-body .local-distribution summary span::before {color:var(--wine)}
+.portal-body .collection-panel {background:#fffdfa;color:var(--ink);border-color:var(--line)}
+.portal-body .collection-panel h2,.portal-body .collection-value strong {color:var(--ink)}
+.portal-body .collection-panel header small,.portal-body .attendance-matrix header small {color:var(--wine)}
+.portal-body .collection-value span,.portal-body .finance-axis,.portal-body .finance-chart text {color:var(--muted);fill:var(--muted)}
+.portal-body .finance-grid {stroke:var(--line)}
+.portal-body .finance-line,.portal-body .finance-chart circle {stroke:var(--wine)}
+.portal-body .finance-chart circle {fill:#fffdfa}
+.portal-body .collection-panel :is(header a,footer a,.receipt-links a) {color:var(--wine)}
+.portal-body .collection-panel :is(header a,footer),.portal-body .collection-panel .plot-readouts {border-color:var(--line)}
+.portal-body .collection-panel .plot-readouts {background:#f8f1e9;color:var(--ink)}
+.portal-body .collection-panel .readout-values b {color:var(--ink)}
+.portal-body .collection-panel .readout-values span {color:var(--muted)}
+.portal-body .fee-modes button {color:var(--wine);border-color:var(--line)}
+.portal-body .fee-modes button[aria-pressed=true] {background:var(--wine);color:white;border-color:var(--wine)}
+.portal-body .finance-chart .receipt-bar {fill:var(--gold)}
+.portal-body .finance-chart [aria-pressed=true] .receipt-bar {fill:var(--wine)}
+.portal-body .trend-panel {background:#fffdfa}
+.portal-body .trend-panel .trend,.portal-body .trend-panel .roll-chart circle {stroke:var(--wine)}
+.portal-body .roll-chart .prior-line {stroke:var(--gold)}
+.portal-body .roll-chart .prior-mark {fill:var(--gold)}
+.portal-body .plot-legend i {border-color:var(--wine)}
+.portal-body .plot-legend .prior-key {border-color:var(--gold)}
+.portal-body .plot-readouts {background:#f9f1e9;border-color:var(--line);color:var(--ink)}
+.portal-body .readout-values b {color:var(--ink)}
+.portal-body .readout-title a,.portal-body .receipt-links a {color:var(--wine)}
+.portal-body .dependency-path a {background:#f8eee8;border-color:#d7c5ba;color:var(--wine)}
+.portal-body .dependency-path>strong {background:var(--wine);border-color:var(--wine);color:white}
+.portal-body .request-dialog,.portal-body .office-search-dialog {background:#fffdfa;border-color:var(--line);color:var(--ink)}
+.portal-body :is(.request-dialog,.office-search-dialog)::backdrop {background:#351b29a8}
+.portal-body .request-dialog header button,.portal-body .search-box button {background:#f5eae6;border-color:var(--line);color:var(--wine)}
+.portal-body .search-matches a:hover,.portal-body .search-matches a:focus {background:#f5eae6}
+.portal-body .search-matches svg {color:var(--wine)}
+.portal-body .login-campus {background:linear-gradient(180deg,#351b29dd,#75354855 50%,#351b29ed),url('/images/campus.webp') 55% center/cover}
+.portal-body .login-campus p {color:#f1d8bb}
+.portal-body #access-status:not(:empty) {background:var(--wine-dark);border-color:#a97783;color:#fff8f0}
+.portal-body :is(button,a,input,select,textarea,summary):focus-visible {outline-color:#a24820}
+.student-page {display:grid;gap:16px}
+.student-heading {display:flex;align-items:end;justify-content:space-between;gap:16px;padding:22px 24px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(110deg,#fffdfa,#f3e8e5)}
+.student-heading p {font-size:.7rem;font-weight:750;letter-spacing:.14em;color:var(--wine)}
+.access-main .student-heading h1 {font:normal clamp(2.2rem,4vw,3.65rem)/1.1 var(--serif);color:var(--wine-dark);letter-spacing:-.05em;margin:6px 0}
+.student-heading span,.student-heading small {display:block;color:var(--muted);font-size:.82rem}
+.student-heading>div:last-child {text-align:right}
+.student-layout {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(290px,.8fr);gap:16px;align-items:start}
+.student-results {display:grid;gap:6px;margin:14px 0}
+.student-results a {display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:11px;border:1px solid var(--line);border-radius:7px;color:var(--ink)}
+.student-results a:hover {background:#fbf2ea;border-color:#cda999}
+.student-results a strong {font-size:.9rem}.student-results a span {font-size:.75rem;color:var(--muted)}
+.student-results a b {grid-column:2;grid-row:1/3;color:var(--wine);align-self:center}
+.student-search,.student-form {display:grid;gap:9px}
+.student-search {font-size:.8rem;font-weight:650}
+.student-form {grid-template-columns:repeat(2,minmax(0,1fr))}
+.student-form label,.student-invoice form label {display:grid;gap:3px;font-size:.78rem}
+.student-form button {justify-self:start}
+.student-kpis {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.student-kpis>div {padding:15px 18px;border:1px solid var(--line);background:#fffdfa;border-radius:9px}
+.student-kpis span,.student-kpis small {display:block;color:var(--muted);font-size:.78rem}
+.student-kpis strong {display:block;margin:3px 0;color:var(--wine-dark);font:600 clamp(1.25rem,2vw,1.75rem) var(--serif)}
+.student-invoice {padding:16px 0;border-top:1px solid var(--line)}
+.student-invoice header {display:flex;justify-content:space-between;align-items:start;gap:10px}
+.student-invoice h3 {font:600 1.15rem var(--serif);color:var(--wine-dark)}
+.student-invoice header span {color:var(--muted);font-size:.73rem}
+.student-invoice header b {color:var(--wine);font-size:.74rem;background:#f4e7e5;padding:4px 8px;border-radius:12px}
+.invoice-totals {display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+.invoice-totals span {background:#f8f0e8;border-radius:6px;padding:6px 9px;font-size:.72rem}
+.invoice-totals strong {display:block;color:var(--ink);font-size:.86rem}
+.student-invoice h4 {font-size:.78rem;margin:12px 0 4px}
+.fee-lines {display:grid;gap:0}.fee-lines>div {display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:6px 0;font-size:.78rem}
+.fee-lines b {white-space:nowrap}.fee-lines p {font-size:.77rem;color:var(--muted)}
+.student-invoice .feature-details {margin-top:10px}.student-invoice form {display:grid;gap:8px}
+.student-facts {margin:0 0 14px}.student-facts div {display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:.78rem}
+.student-facts dt {color:var(--muted)}.student-facts dd {margin:0;text-align:right;overflow-wrap:anywhere}
+.student-record-link {margin:0 0 15px}
+@media(max-width:900px){.student-layout {grid-template-columns:1fr}}
+@media(max-width:550px){.student-heading {padding:16px;align-items:start;flex-direction:column}.student-heading>div:last-child {text-align:left}.student-kpis {grid-template-columns:1fr 1fr}.student-kpis>div:last-child {grid-column:1/-1}.student-form {grid-template-columns:1fr}}

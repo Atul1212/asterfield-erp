@@ -1,6 +1,6 @@
 # 13 · Finance & accounting
 
-Current delivery: **Specified**. This spec describes the production slice. Shared rules are in [architecture](../../ARCHITECTURE.md), [permissions](../../PERMISSIONS.md), and [integration contracts](../../INTEGRATION.md).
+Current delivery: **Specified, with a local manual payment register**. The student profile records amount, date, mode and unique reference for demo payments; these entries are not bank verified or posted to an accounting journal. The seeded payment mode is displayed as “Not recorded.” See the [student and finance contract](../05-student-records/student-finance-contract.md). The rest of this document specifies the production slice. Shared rules are in [architecture](../../ARCHITECTURE.md), [permissions](../../PERMISSIONS.md), and [integration contracts](../../INTEGRATION.md).
 
 ## Scope and data ownership
 

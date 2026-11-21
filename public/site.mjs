@@ -1,7 +1,14 @@
-import {programs,events} from './catalog.mjs';
+import {programs as samplePrograms,events as sampleEvents} from './catalog.mjs';
 import {api,decorate,icon,esc} from './ui.mjs';
 
 decorate();
+let programs=samplePrograms,events=sampleEvents;
+try{
+  const content=await api('/api/content');
+  if(Array.isArray(content.programs)&&Array.isArray(content.events)){
+    programs=content.programs;events=content.events;
+  }
+}catch{ /* The hosted brochure uses its bundled public catalogue. */ }
 const grid=document.querySelector('#program-grid');
 const detail=document.querySelector('#detail-dialog');
 const enquiry=document.querySelector('#enquiry-dialog');
@@ -14,6 +21,7 @@ if(hostedPublic){
   share.hidden=false;
 }
 const form=document.querySelector('#enquiry-form');
+let enquiryRequestId;
 const detailContent=document.querySelector('#detail-content');
 const selector=document.querySelector('#programme-select');
 selector.innerHTML='<option value="">Choose a programme</option>'+programs.map(p=>`<option value="${p.id}">${esc(p.title)}</option>`).join('');
@@ -21,7 +29,7 @@ selector.innerHTML='<option value="">Choose a programme</option>'+programs.map(p
 function renderPrograms(filter){
   const found=programs.filter(p=>filter==='All'||p.degree===filter);
   grid.innerHTML=found.map(p=>`<article class="programme">
-    <div class="programme-top"><span class="tile-icon ${p.area.toLowerCase()}">${icon(p.icon)}</span><span class="pill">${p.degree} · ${p.duration}</span></div>
+    <div class="programme-top"><span class="tile-icon ${esc(p.area.toLowerCase())}">${icon(p.icon)}</span><span class="pill">${esc(p.degree)} · ${esc(p.duration)}</span></div>
     <h3>${esc(p.title)}</h3><p>${esc(p.description)}</p>
     <button class="text-button" type="button" data-program="${p.id}">View programme <span aria-hidden="true">+</span></button>
   </article>`).join('');
@@ -29,7 +37,7 @@ function renderPrograms(filter){
 }
 renderPrograms('All');
 document.querySelector('#event-list').innerHTML=events.map((e,index)=>`<article class="event">
-  <div class="event-date"><strong>${e.day}</strong><span>${e.month}</span></div>
+  <div class="event-date"><strong>${esc(e.day)}</strong><span>${esc(e.month)}</span></div>
   <div><p class="event-type">${esc(e.category)}</p><h3>${esc(e.title)}</h3><p>${esc(e.location)}</p></div>
   <button class="button outline" type="button" data-event="${index}">Event details</button>
 </article>`).join('');
@@ -42,6 +50,7 @@ function showEnquiry(programId='',message=''){
   }
   if(detail.open)detail.close();
   form.reset();
+  enquiryRequestId=crypto.randomUUID();
   document.querySelector('#enquiry-panel').hidden=false;
   document.querySelector('#enquiry-success').hidden=true;
   document.querySelector('#enquiry-error').textContent='';
@@ -61,12 +70,12 @@ document.addEventListener('click',event=>{
   if(button.hasAttribute('data-enquiry'))showEnquiry(button.dataset.enquiry||'',button.dataset.message||'');
   if(button.dataset.program){
     const p=programs.find(record=>record.id===button.dataset.program);
-    detailContent.innerHTML=`<p class="eyebrow"><span></span> ${esc(p.area.toUpperCase())}</p><h2 id="detail-title">${esc(p.title)}</h2><p class="muted">${p.degree} · ${p.duration}</p><p>${esc(p.details)}</p><h3>Entry requirements</h3><p>${esc(p.entry)}</p><button class="button primary" type="button" data-enquiry="${p.id}">Enquire about this programme</button>`;
+    detailContent.innerHTML=`<p class="eyebrow"><span></span> ${esc(p.area.toUpperCase())}</p><h2 id="detail-title">${esc(p.title)}</h2><p class="muted">${esc(p.degree)} · ${esc(p.duration)}</p><p>${esc(p.details)}</p><h3>Entry requirements</h3><p>${esc(p.entry)}</p><button class="button primary" type="button" data-enquiry="${esc(p.id)}">Enquire about this programme</button>`;
     detail.showModal();
   }
   if(button.hasAttribute('data-event')||button.hasAttribute('data-visit')){
     const e=events[Number(button.dataset.event||0)];
-    detailContent.innerHTML=`<p class="eyebrow"><span></span> ${e.day} ${e.month} · ${esc(e.category.toUpperCase())}</p><h2 id="detail-title">${esc(e.title)}</h2><p class="muted">${esc(e.location)}</p><p>${esc(e.description)}</p><button class="button primary" type="button" data-enquiry data-message="Please share details about ${esc(e.title)}.">Ask about this event</button>`;
+    detailContent.innerHTML=`<p class="eyebrow"><span></span> ${esc(e.day)} ${esc(e.month)} · ${esc(e.category.toUpperCase())}</p><h2 id="detail-title">${esc(e.title)}</h2><p class="muted">${esc(e.location)}</p><p>${esc(e.description)}</p><button class="button primary" type="button" data-enquiry data-message="Please share details about ${esc(e.title)}.">Ask about this event</button>`;
     detail.showModal();
   }
 });
@@ -77,7 +86,7 @@ form.addEventListener('submit',async event=>{
   const errorNode=document.querySelector('#enquiry-error');
   errorNode.textContent='';button.disabled=true;button.textContent='Saving…';
   try{
-    const result=await api('/api/enquiries',{method:'POST',body:{...Object.fromEntries(values),consent:values.has('consent')}});
+    const result=await api('/api/enquiries',{method:'POST',body:{...Object.fromEntries(values),consent:values.has('consent'),requestId:enquiryRequestId}});
     document.querySelector('#enquiry-reference').textContent='Reference '+result.id;
     const success=document.querySelector('#enquiry-success');
     success.querySelector('h2').id='enquiry-success-title';

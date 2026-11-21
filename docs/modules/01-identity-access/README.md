@@ -1,6 +1,6 @@
 # 01 · Identity & access
 
-Current delivery: **Demo role switch only**. This spec describes the production slice. Shared rules are in [architecture](../../ARCHITECTURE.md), [permissions](../../PERMISSIONS.md), and [integration contracts](../../INTEGRATION.md).
+The local Super Admin workspace has passed the [local acceptance checks](local-verification.md). The [college operating flow](college-operation.md) explains provisioning, dynamic roles, approvals and module handoffs. A separate OIDC and PostgreSQL production foundation awaits staging sign-off. This spec describes the production slice. Shared rules are in [architecture](../../ARCHITECTURE.md), [permissions](../../PERMISSIONS.md), and [integration contracts](../../INTEGRATION.md).
 
 ## Scope and data ownership
 

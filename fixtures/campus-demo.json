@@ -1,0 +1,1942 @@
+{
+  "schemaVersion": 1,
+  "datasetId": "asterfield-campus-2026-autumn",
+  "snapshotDate": "2026-11-20",
+  "currency": "INR",
+  "modules": {
+    "10": {
+      "purpose": "Teachers set work and students hand it in.",
+      "records": [
+        {
+          "id": "TASK-01",
+          "title": "Sorting lab submission",
+          "status": "Submitted",
+          "dueOn": "2026-11-20",
+          "links": [
+            "REG-10001",
+            "EMP-101"
+          ]
+        },
+        {
+          "id": "TASK-02",
+          "title": "Prototype critique",
+          "status": "Assigned",
+          "dueOn": "2026-11-21",
+          "links": [
+            "REG-10002",
+            "EMP-101"
+          ]
+        },
+        {
+          "id": "TASK-03",
+          "title": "Lab reflection",
+          "status": "Returned",
+          "dueOn": "2026-11-22",
+          "links": [
+            "REG-10003",
+            "EMP-101"
+          ]
+        },
+        {
+          "id": "TASK-04",
+          "title": "Code review",
+          "status": "Submitted",
+          "dueOn": "2026-11-23",
+          "links": [
+            "REG-10004",
+            "EMP-101"
+          ]
+        },
+        {
+          "id": "TASK-05",
+          "title": "Portfolio draft",
+          "status": "Assigned",
+          "dueOn": "2026-11-24",
+          "links": [
+            "REG-10005",
+            "EMP-101"
+          ]
+        }
+      ]
+    },
+    "11": {
+      "purpose": "Exam bookings, marks and published results.",
+      "records": [
+        {
+          "id": "EXAM-01",
+          "title": "Midterm practical",
+          "status": "Graded",
+          "score": 43,
+          "maximumScore": 50,
+          "date": "2026-11-12",
+          "links": [
+            "REG-10001",
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "EXAM-02",
+          "title": "Algorithm quiz",
+          "status": "Graded",
+          "score": 16,
+          "maximumScore": 20,
+          "date": "2026-11-13",
+          "links": [
+            "REG-10002",
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "EXAM-03",
+          "title": "Studio practical",
+          "status": "Graded",
+          "score": 36,
+          "maximumScore": 40,
+          "date": "2026-11-14",
+          "links": [
+            "REG-10003",
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "EXAM-04",
+          "title": "Systems viva",
+          "status": "Graded",
+          "score": 18,
+          "maximumScore": 25,
+          "date": "2026-11-15",
+          "links": [
+            "REG-10004",
+            "COURSE-CS201"
+          ]
+        }
+      ]
+    },
+    "12": {
+      "purpose": "What each student owes for the term.",
+      "records": [
+        {
+          "id": "BILL-01",
+          "title": "Isha Rao · term fees",
+          "status": "Part paid",
+          "amountInPaise": 2000000,
+          "dueOn": "2026-11-30",
+          "links": [
+            "AST-24041"
+          ]
+        },
+        {
+          "id": "BILL-02",
+          "title": "Kabir Sethi · term fees",
+          "status": "Settled",
+          "amountInPaise": 1800000,
+          "dueOn": "2026-11-30",
+          "links": [
+            "AST-24052"
+          ]
+        },
+        {
+          "id": "BILL-03",
+          "title": "Tara Menon · term fees",
+          "status": "Part paid",
+          "amountInPaise": 2500000,
+          "dueOn": "2026-11-30",
+          "links": [
+            "AST-24068"
+          ]
+        },
+        {
+          "id": "BILL-04",
+          "title": "Zoya Khan · term fees",
+          "status": "Settled",
+          "amountInPaise": 1800000,
+          "dueOn": "2026-11-30",
+          "links": [
+            "AST-24073"
+          ]
+        }
+      ]
+    },
+    "13": {
+      "purpose": "Receipts recorded against student fee bills.",
+      "records": [
+        {
+          "id": "RCPT-01",
+          "title": "Isha Rao · receipt",
+          "status": "Posted",
+          "amountInPaise": 750000,
+          "date": "2026-11-09",
+          "links": [
+            "BILL-01"
+          ]
+        },
+        {
+          "id": "RCPT-02",
+          "title": "Kabir Sethi · receipt",
+          "status": "Posted",
+          "amountInPaise": 1800000,
+          "date": "2026-11-13",
+          "links": [
+            "BILL-02"
+          ]
+        },
+        {
+          "id": "RCPT-03",
+          "title": "Tara Menon · receipt",
+          "status": "Posted",
+          "amountInPaise": 650000,
+          "date": "2026-11-17",
+          "links": [
+            "BILL-03"
+          ]
+        },
+        {
+          "id": "RCPT-04",
+          "title": "Zoya Khan · receipt",
+          "status": "Posted",
+          "amountInPaise": 1800000,
+          "date": "2026-11-20",
+          "links": [
+            "BILL-04"
+          ]
+        }
+      ]
+    },
+    "14": {
+      "purpose": "Staff records, departments and payroll periods.",
+      "records": [
+        {
+          "id": "EMP-101",
+          "title": "Mira Shah",
+          "status": "On payroll",
+          "designation": "Lecturer",
+          "payPeriod": "2026-11",
+          "links": [
+            "FACT10001",
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "EMP-102",
+          "title": "Zeenat Ali",
+          "status": "On payroll",
+          "designation": "Studio tutor",
+          "payPeriod": "2026-11",
+          "links": [
+            "FACT10002",
+            "DEP-DES"
+          ]
+        },
+        {
+          "id": "EMP-103",
+          "title": "Arjun Das",
+          "status": "On payroll",
+          "designation": "Lecturer",
+          "payPeriod": "2026-11",
+          "links": [
+            "FACT10003",
+            "DEP-ART"
+          ]
+        },
+        {
+          "id": "EMP-104",
+          "title": "Neel Verma",
+          "status": "On payroll",
+          "designation": "Accounts officer",
+          "payPeriod": "2026-11",
+          "links": [
+            "EMP10001",
+            "CAMP-MAIN"
+          ]
+        }
+      ]
+    },
+    "15": {
+      "purpose": "Books on loan and when they are due back.",
+      "records": [
+        {
+          "id": "LOAN-01",
+          "title": "Algorithms Illustrated",
+          "status": "On loan",
+          "dueOn": "2026-11-27",
+          "links": [
+            "AST-24041"
+          ]
+        },
+        {
+          "id": "LOAN-02",
+          "title": "Designing Interfaces",
+          "status": "On loan",
+          "dueOn": "2026-11-23",
+          "links": [
+            "AST-24052"
+          ]
+        },
+        {
+          "id": "LOAN-03",
+          "title": "The Writing Lab",
+          "status": "On loan",
+          "dueOn": "2026-11-23",
+          "links": [
+            "AST-24068"
+          ]
+        },
+        {
+          "id": "LOAN-04",
+          "title": "Discrete Mathematics",
+          "status": "On loan",
+          "dueOn": "2026-11-25",
+          "links": [
+            "AST-24073"
+          ]
+        },
+        {
+          "id": "LOAN-05",
+          "title": "Data and Society",
+          "status": "On loan",
+          "dueOn": "2026-11-30",
+          "links": [
+            "AST-24074"
+          ]
+        }
+      ]
+    },
+    "16": {
+      "purpose": "Hostel rooms and meal plans assigned to students.",
+      "records": [
+        {
+          "id": "BED-01",
+          "title": "Maple Hall · room 204",
+          "status": "Occupied",
+          "mealPlan": "Vegetarian",
+          "links": [
+            "AST-24068",
+            "CAMP-MAIN"
+          ],
+          "room": "Maple 204",
+          "bed": "A"
+        },
+        {
+          "id": "BED-02",
+          "title": "Maple 204 · bed B",
+          "status": "Occupied",
+          "room": "Maple 204",
+          "bed": "B",
+          "mealPlan": "Standard",
+          "links": [
+            "AST-24068",
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "BED-03",
+          "title": "Maple 205 · bed A",
+          "status": "Occupied",
+          "room": "Maple 205",
+          "bed": "A",
+          "mealPlan": "Standard",
+          "links": [
+            "AST-24073",
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "BED-04",
+          "title": "Maple 205 · bed B",
+          "status": "Available",
+          "room": "Maple 205",
+          "bed": "B",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "BED-05",
+          "title": "Maple 206 · bed A",
+          "status": "Available",
+          "room": "Maple 206",
+          "bed": "A",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "BED-06",
+          "title": "Maple 206 · bed B",
+          "status": "Occupied",
+          "room": "Maple 206",
+          "bed": "B",
+          "mealPlan": "Standard",
+          "links": [
+            "AST-24076",
+            "CAMP-MAIN"
+          ]
+        }
+      ]
+    },
+    "17": {
+      "purpose": "Students with a seat on a campus bus route.",
+      "records": [
+        {
+          "id": "PASS-01",
+          "title": "North Gate loop",
+          "status": "Active",
+          "route": "N2",
+          "stop": "Central Square",
+          "links": [
+            "AST-24052",
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "PASS-02",
+          "title": "North Gate loop",
+          "status": "Active",
+          "route": "N2",
+          "stop": "Campus gate",
+          "links": [
+            "AST-24068",
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "PASS-03",
+          "title": "East campus shuttle",
+          "status": "Active",
+          "route": "E1",
+          "stop": "Campus gate",
+          "links": [
+            "AST-24073",
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "PASS-04",
+          "title": "East campus shuttle",
+          "status": "Active",
+          "route": "E1",
+          "stop": "Campus gate",
+          "links": [
+            "AST-24074",
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "PASS-05",
+          "title": "East campus shuttle",
+          "status": "Active",
+          "route": "E1",
+          "stop": "Campus gate",
+          "links": [
+            "AST-24075",
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "PASS-06",
+          "title": "South Gate loop",
+          "status": "Active",
+          "route": "S3",
+          "stop": "Campus gate",
+          "links": [
+            "AST-24076",
+            "CAMP-MAIN"
+          ]
+        }
+      ]
+    },
+    "18": {
+      "purpose": "Equipment ordered for classrooms and offices.",
+      "records": [
+        {
+          "id": "ASSET-01",
+          "title": "Lab projector",
+          "status": "In service",
+          "assetTag": "AV-204",
+          "links": [
+            "ROOM-B204"
+          ]
+        },
+        {
+          "id": "ASSET-02",
+          "title": "Studio display",
+          "status": "In service",
+          "assetTag": "AV-206",
+          "links": [
+            "ROOM-S02"
+          ]
+        },
+        {
+          "id": "ASSET-03",
+          "title": "Lecture microphone",
+          "status": "In repair",
+          "assetTag": "AV-207",
+          "links": [
+            "ROOM-A102"
+          ]
+        },
+        {
+          "id": "ASSET-04",
+          "title": "Lab workstation",
+          "status": "In service",
+          "assetTag": "AV-208",
+          "links": [
+            "ROOM-A102"
+          ]
+        },
+        {
+          "id": "ASSET-05",
+          "title": "Seminar camera",
+          "status": "Ordered",
+          "assetTag": "AV-209",
+          "links": [
+            "ROOM-A102"
+          ]
+        }
+      ]
+    },
+    "19": {
+      "purpose": "Internship and job opportunities for students.",
+      "records": [
+        {
+          "id": "INT-01",
+          "title": "Summer software internship",
+          "status": "Shortlisted",
+          "employer": "Sample Systems Studio",
+          "links": [
+            "AST-24073",
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "INT-02",
+          "title": "Product design internship",
+          "status": "Applied",
+          "employer": "Campus Partners demo",
+          "links": [
+            "AST-24068",
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "INT-03",
+          "title": "Data analyst trainee",
+          "status": "Interview",
+          "employer": "Campus Partners demo",
+          "links": [
+            "AST-24073",
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "INT-04",
+          "title": "Studio internship",
+          "status": "Offered",
+          "employer": "Campus Partners demo",
+          "links": [
+            "AST-24074",
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "INT-05",
+          "title": "Research assistant",
+          "status": "Applied",
+          "employer": "Campus Partners demo",
+          "links": [
+            "AST-24075",
+            "DEP-CS"
+          ]
+        }
+      ]
+    },
+    "20": {
+      "purpose": "Requests that students send to campus offices.",
+      "records": [
+        {
+          "id": "REQ-01",
+          "title": "Bonafide certificate",
+          "status": "Open",
+          "openedOn": "2026-11-19",
+          "links": [
+            "AST-24041"
+          ]
+        },
+        {
+          "id": "REQ-02",
+          "title": "Replace library card",
+          "status": "In progress",
+          "openedOn": "2026-11-19",
+          "links": [
+            "AST-24052"
+          ]
+        },
+        {
+          "id": "REQ-03",
+          "title": "Bus pass renewal",
+          "status": "Resolved",
+          "openedOn": "2026-11-19",
+          "links": [
+            "AST-24068"
+          ]
+        }
+      ]
+    },
+    "21": {
+      "purpose": "College notices, their audience and delivery status.",
+      "records": [
+        {
+          "id": "MSG-01",
+          "title": "Library hours extended",
+          "status": "Published",
+          "audience": "All enrolled students",
+          "date": "2026-11-20",
+          "links": [
+            "CAMP-MAIN"
+          ],
+          "delivered": 12,
+          "recipients": 12
+        },
+        {
+          "id": "MSG-02",
+          "title": "Lab timetable change",
+          "status": "Sending",
+          "audience": "Student group",
+          "date": "2026-11-20",
+          "delivered": 10,
+          "recipients": 12,
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "MSG-03",
+          "title": "Faculty meeting",
+          "status": "Delivered",
+          "audience": "Teaching staff",
+          "date": "2026-11-20",
+          "delivered": 3,
+          "recipients": 3,
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "MSG-04",
+          "title": "Bus route update",
+          "status": "Sending",
+          "audience": "Student group",
+          "date": "2026-11-20",
+          "delivered": 4,
+          "recipients": 6,
+          "links": [
+            "CAMP-MAIN"
+          ]
+        }
+      ]
+    },
+    "22": {
+      "purpose": "Reports compiled from records across the college.",
+      "records": [
+        {
+          "id": "RPT-01",
+          "title": "Friday attendance summary",
+          "status": "Compiled",
+          "date": "2026-11-20",
+          "links": [
+            "ROLL-2026-11-20"
+          ],
+          "checksPassed": 4,
+          "checksTotal": 4
+        },
+        {
+          "id": "RPT-02",
+          "title": "Term receipts review",
+          "status": "In review",
+          "date": "2026-11-20",
+          "checksPassed": 3,
+          "checksTotal": 4,
+          "links": [
+            "BILL-01"
+          ]
+        },
+        {
+          "id": "RPT-03",
+          "title": "Student services review",
+          "status": "In review",
+          "date": "2026-11-20",
+          "checksPassed": 2,
+          "checksTotal": 3,
+          "links": [
+            "REQ-01"
+          ]
+        }
+      ]
+    },
+    "23": {
+      "purpose": "Graduates and their ongoing connection to college.",
+      "records": [
+        {
+          "id": "ALUM-01",
+          "title": "Nina Basu",
+          "status": "Mentor",
+          "graduationYear": 2025,
+          "field": "Software engineering",
+          "links": [
+            "AST-21007"
+          ]
+        },
+        {
+          "id": "ALUM-02",
+          "title": "Aria Dev",
+          "status": "Mentor",
+          "graduationYear": 2023,
+          "field": "Technology",
+          "links": [
+            "AST-AL02"
+          ]
+        },
+        {
+          "id": "ALUM-03",
+          "title": "Nikhil Ray",
+          "status": "Volunteer",
+          "graduationYear": 2024,
+          "field": "Technology",
+          "links": [
+            "AST-AL03"
+          ]
+        },
+        {
+          "id": "ALUM-04",
+          "title": "Omar Sen",
+          "status": "Mentor",
+          "graduationYear": 2024,
+          "field": "Technology",
+          "links": [
+            "AST-AL04"
+          ]
+        },
+        {
+          "id": "ALUM-05",
+          "title": "Leela Dutt",
+          "status": "Mentor",
+          "graduationYear": 2025,
+          "field": "Technology",
+          "links": [
+            "AST-AL05"
+          ]
+        }
+      ]
+    },
+    "01": {
+      "purpose": "Who can sign in and which actions their account can perform.",
+      "records": [
+        {
+          "id": "AD10001",
+          "title": "Registrar account",
+          "status": "Active",
+          "role": "Super Admin",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "FACT10001",
+          "title": "Mira Shah",
+          "status": "Active",
+          "role": "Faculty",
+          "links": [
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "STU10001",
+          "title": "Isha Rao",
+          "status": "Active",
+          "role": "Student",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "STU10002",
+          "title": "Kabir Sethi",
+          "status": "Active",
+          "role": "Student",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "STU10003",
+          "title": "Tara Menon",
+          "status": "Active",
+          "role": "Student",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "STU10004",
+          "title": "Zoya Khan",
+          "status": "Active",
+          "role": "Student",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "STU10005",
+          "title": "Dev Kapur",
+          "status": "Active",
+          "role": "Student",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "STU10006",
+          "title": "Maya Nair",
+          "status": "Active",
+          "role": "Student",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "STU10007",
+          "title": "Ali Mirza",
+          "status": "Active",
+          "role": "Student",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "STU10008",
+          "title": "Anika Das",
+          "status": "Active",
+          "role": "Student",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "STU10009",
+          "title": "Ansh Roy",
+          "status": "Active",
+          "role": "Student",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "STU10010",
+          "title": "Kavya Shah",
+          "status": "Active",
+          "role": "Student",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "STU10011",
+          "title": "Rohan Bose",
+          "status": "Active",
+          "role": "Student",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "STU10012",
+          "title": "Sara Paul",
+          "status": "Active",
+          "role": "Student",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "FACT10002",
+          "title": "Zeenat Ali",
+          "status": "Active",
+          "role": "Faculty",
+          "links": [
+            "DEP-DES"
+          ]
+        },
+        {
+          "id": "FACT10003",
+          "title": "Arjun Das",
+          "status": "Active",
+          "role": "Faculty",
+          "links": [
+            "DEP-ART"
+          ]
+        },
+        {
+          "id": "EMP10001",
+          "title": "Neel Verma",
+          "status": "Active",
+          "role": "Accounts",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        }
+      ]
+    },
+    "02": {
+      "purpose": "The campus, departments and rooms shared by college offices.",
+      "records": [
+        {
+          "id": "CAMP-MAIN",
+          "title": "Main campus",
+          "status": "Active",
+          "city": "Pune",
+          "links": []
+        },
+        {
+          "id": "DEP-CS",
+          "title": "School of Computing",
+          "status": "Active",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "ROOM-B204",
+          "title": "Computing lab B-204",
+          "status": "Open",
+          "capacity": 24,
+          "links": [
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "DEP-DES",
+          "title": "School of Design",
+          "status": "Active",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "DEP-ART",
+          "title": "School of Humanities",
+          "status": "Active",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "ROOM-S02",
+          "title": "Design studio 2",
+          "status": "Open",
+          "capacity": 20,
+          "links": [
+            "DEP-DES"
+          ]
+        },
+        {
+          "id": "ROOM-A102",
+          "title": "Seminar room A-102",
+          "status": "Open",
+          "capacity": 20,
+          "links": [
+            "DEP-ART"
+          ]
+        }
+      ]
+    },
+    "03": {
+      "purpose": "What applicants can read on the college website.",
+      "records": [
+        {
+          "id": "WEB-01",
+          "title": "Computing admissions page",
+          "status": "Published",
+          "publishedOn": "2025-05-12",
+          "links": [
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "WEB-02",
+          "title": "Meet the faculty",
+          "status": "Published",
+          "publishedOn": "2026-10-08",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "WEB-03",
+          "title": "Winter open day",
+          "status": "In review",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        },
+        {
+          "id": "WEB-04",
+          "title": "Scholarship guide",
+          "status": "Draft",
+          "links": [
+            "CAMP-MAIN"
+          ]
+        }
+      ]
+    },
+    "04": {
+      "purpose": "Applications move from first enquiry to an accepted place.",
+      "records": [
+        {
+          "id": "APP-10001",
+          "title": "Isha Rao",
+          "status": "Enrolled",
+          "intake": "2025–26",
+          "links": [
+            "WEB-01"
+          ]
+        },
+        {
+          "id": "APP-10002",
+          "title": "Kabir Sethi",
+          "status": "Enrolled",
+          "intake": "2025–26",
+          "links": [
+            "WEB-01"
+          ]
+        },
+        {
+          "id": "APP-10003",
+          "title": "Tara Menon",
+          "status": "Enrolled",
+          "intake": "2025–26",
+          "links": [
+            "WEB-01"
+          ]
+        },
+        {
+          "id": "APP-10004",
+          "title": "Zoya Khan",
+          "status": "Enrolled",
+          "intake": "2025–26",
+          "links": [
+            "WEB-01"
+          ]
+        },
+        {
+          "id": "APP-10005",
+          "title": "Dev Kapur",
+          "status": "Enrolled",
+          "intake": "2025–26",
+          "links": [
+            "WEB-01"
+          ]
+        },
+        {
+          "id": "APP-10006",
+          "title": "Maya Nair",
+          "status": "Enrolled",
+          "intake": "2025–26",
+          "links": [
+            "WEB-01"
+          ]
+        },
+        {
+          "id": "APP-10007",
+          "title": "Ali Mirza",
+          "status": "Enrolled",
+          "intake": "2025–26",
+          "links": [
+            "WEB-01"
+          ]
+        },
+        {
+          "id": "APP-10008",
+          "title": "Anika Das",
+          "status": "Enrolled",
+          "intake": "2025–26",
+          "links": [
+            "WEB-01"
+          ]
+        },
+        {
+          "id": "APP-10009",
+          "title": "Ansh Roy",
+          "status": "Enrolled",
+          "intake": "2025–26",
+          "links": [
+            "WEB-01"
+          ]
+        },
+        {
+          "id": "APP-10010",
+          "title": "Kavya Shah",
+          "status": "Enrolled",
+          "intake": "2025–26",
+          "links": [
+            "WEB-01"
+          ]
+        },
+        {
+          "id": "APP-10011",
+          "title": "Rohan Bose",
+          "status": "Enrolled",
+          "intake": "2025–26",
+          "links": [
+            "WEB-01"
+          ]
+        },
+        {
+          "id": "APP-10012",
+          "title": "Sara Paul",
+          "status": "Enrolled",
+          "intake": "2025–26",
+          "links": [
+            "WEB-01"
+          ]
+        },
+        {
+          "id": "APP-NEW1",
+          "title": "Aditi Sen",
+          "status": "Under review",
+          "intake": "2027–28",
+          "links": [
+            "WEB-01"
+          ]
+        },
+        {
+          "id": "APP-NEW2",
+          "title": "Rehan Ali",
+          "status": "Offer sent",
+          "intake": "2027–28",
+          "links": [
+            "WEB-01"
+          ]
+        },
+        {
+          "id": "APP-NEW3",
+          "title": "Riya Joshi",
+          "status": "New",
+          "intake": "2027–28",
+          "links": [
+            "WEB-01"
+          ]
+        },
+        {
+          "id": "APP-25013",
+          "title": "Avni Bose",
+          "status": "Offer declined",
+          "intake": "2025–26",
+          "links": [
+            "WEB-01"
+          ]
+        },
+        {
+          "id": "APP-25014",
+          "title": "Vivaan Rai",
+          "status": "Withdrawn",
+          "intake": "2025–26",
+          "links": [
+            "WEB-01"
+          ]
+        },
+        {
+          "id": "APP-25015",
+          "title": "Meher Singh",
+          "status": "Withdrawn",
+          "intake": "2025–26",
+          "links": [
+            "WEB-01"
+          ]
+        }
+      ]
+    },
+    "05": {
+      "purpose": "One student record follows each learner through the college.",
+      "records": [
+        {
+          "id": "AST-24041",
+          "title": "Isha Rao",
+          "status": "Enrolled",
+          "email": "isha.rao@example.invalid",
+          "mobile": "+919000001000",
+          "links": [
+            "STU10001",
+            "APP-10001",
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "AST-24052",
+          "title": "Kabir Sethi",
+          "status": "Enrolled",
+          "email": "kabir.sethi@example.invalid",
+          "mobile": "+919000001001",
+          "links": [
+            "STU10002",
+            "APP-10002",
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "AST-24068",
+          "title": "Tara Menon",
+          "status": "Enrolled",
+          "email": "tara.menon@example.invalid",
+          "mobile": "+919000001002",
+          "links": [
+            "STU10003",
+            "APP-10003",
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "AST-24073",
+          "title": "Zoya Khan",
+          "status": "Enrolled",
+          "email": "zoya.khan@example.invalid",
+          "mobile": "+919000001003",
+          "links": [
+            "STU10004",
+            "APP-10004",
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "AST-24074",
+          "title": "Dev Kapur",
+          "status": "Enrolled",
+          "email": "dev.kapur@example.invalid",
+          "mobile": "+919000001004",
+          "links": [
+            "STU10005",
+            "APP-10005",
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "AST-24075",
+          "title": "Maya Nair",
+          "status": "Enrolled",
+          "email": "maya.nair@example.invalid",
+          "mobile": "+919000001005",
+          "links": [
+            "STU10006",
+            "APP-10006",
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "AST-24076",
+          "title": "Ali Mirza",
+          "status": "Enrolled",
+          "email": "ali.mirza@example.invalid",
+          "mobile": "+919000001006",
+          "links": [
+            "STU10007",
+            "APP-10007",
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "AST-24077",
+          "title": "Anika Das",
+          "status": "Enrolled",
+          "email": "anika.das@example.invalid",
+          "mobile": "+919000001007",
+          "links": [
+            "STU10008",
+            "APP-10008",
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "AST-24078",
+          "title": "Ansh Roy",
+          "status": "Enrolled",
+          "email": "ansh.roy@example.invalid",
+          "mobile": "+919000001008",
+          "links": [
+            "STU10009",
+            "APP-10009",
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "AST-24079",
+          "title": "Kavya Shah",
+          "status": "Enrolled",
+          "email": "kavya.shah@example.invalid",
+          "mobile": "+919000001009",
+          "links": [
+            "STU10010",
+            "APP-10010",
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "AST-24080",
+          "title": "Rohan Bose",
+          "status": "Enrolled",
+          "email": "rohan.bose@example.invalid",
+          "mobile": "+919000001010",
+          "links": [
+            "STU10011",
+            "APP-10011",
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "AST-24081",
+          "title": "Sara Paul",
+          "status": "Enrolled",
+          "email": "sara.paul@example.invalid",
+          "mobile": "+919000001011",
+          "links": [
+            "STU10012",
+            "APP-10012",
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "AST-21007",
+          "title": "Nina Basu",
+          "status": "Graduated",
+          "email": "nina.basu@example.invalid",
+          "mobile": "+919000001080",
+          "links": [
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "AST-AL02",
+          "title": "Aria Dev",
+          "status": "Graduated",
+          "email": "alumni2@example.invalid",
+          "mobile": "+919000001202",
+          "links": [
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "AST-AL03",
+          "title": "Nikhil Ray",
+          "status": "Graduated",
+          "email": "alumni3@example.invalid",
+          "mobile": "+919000001203",
+          "links": [
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "AST-AL04",
+          "title": "Omar Sen",
+          "status": "Graduated",
+          "email": "alumni4@example.invalid",
+          "mobile": "+919000001204",
+          "links": [
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "AST-AL05",
+          "title": "Leela Dutt",
+          "status": "Graduated",
+          "email": "alumni5@example.invalid",
+          "mobile": "+919000001205",
+          "links": [
+            "DEP-CS"
+          ]
+        }
+      ]
+    },
+    "06": {
+      "purpose": "Courses and subjects that departments offer.",
+      "records": [
+        {
+          "id": "COURSE-CS201",
+          "title": "Data Structures",
+          "status": "Active",
+          "credits": 4,
+          "semester": 3,
+          "links": [
+            "DEP-CS"
+          ]
+        },
+        {
+          "id": "COURSE-UX",
+          "title": "Interface Design",
+          "status": "Active",
+          "credits": 3,
+          "semester": 3,
+          "links": [
+            "DEP-DES"
+          ]
+        },
+        {
+          "id": "COURSE-WR",
+          "title": "Technical Writing",
+          "status": "Active",
+          "credits": 2,
+          "semester": 3,
+          "links": [
+            "DEP-ART"
+          ]
+        },
+        {
+          "id": "COURSE-LAB",
+          "title": "Programming Studio",
+          "status": "Active",
+          "credits": 4,
+          "semester": 3,
+          "links": [
+            "DEP-CS"
+          ]
+        }
+      ]
+    },
+    "07": {
+      "purpose": "Students choose their courses and join a teaching group.",
+      "records": [
+        {
+          "id": "REG-10001",
+          "title": "Isha Rao",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24041",
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "REG-10002",
+          "title": "Kabir Sethi",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24052",
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "REG-10003",
+          "title": "Tara Menon",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24068",
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "REG-10004",
+          "title": "Zoya Khan",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24073",
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "REG-10005",
+          "title": "Dev Kapur",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24074",
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "REG-10006",
+          "title": "Maya Nair",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24075",
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "REG-10007",
+          "title": "Ali Mirza",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24076",
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "REG-10008",
+          "title": "Anika Das",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24077",
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "REG-10009",
+          "title": "Ansh Roy",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24078",
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "REG-10010",
+          "title": "Kavya Shah",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24079",
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "REG-10011",
+          "title": "Rohan Bose",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24080",
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "REG-10012",
+          "title": "Sara Paul",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24081",
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "REG-OPT-0-0",
+          "title": "Isha Rao",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24041",
+            "COURSE-UX"
+          ]
+        },
+        {
+          "id": "REG-OPT-0-1",
+          "title": "Kabir Sethi",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24052",
+            "COURSE-UX"
+          ]
+        },
+        {
+          "id": "REG-OPT-0-2",
+          "title": "Tara Menon",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24068",
+            "COURSE-UX"
+          ]
+        },
+        {
+          "id": "REG-OPT-0-3",
+          "title": "Zoya Khan",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24073",
+            "COURSE-UX"
+          ]
+        },
+        {
+          "id": "REG-OPT-0-4",
+          "title": "Dev Kapur",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24074",
+            "COURSE-UX"
+          ]
+        },
+        {
+          "id": "REG-OPT-1-0",
+          "title": "Isha Rao",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24041",
+            "COURSE-WR"
+          ]
+        },
+        {
+          "id": "REG-OPT-1-1",
+          "title": "Kabir Sethi",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24052",
+            "COURSE-WR"
+          ]
+        },
+        {
+          "id": "REG-OPT-1-2",
+          "title": "Tara Menon",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24068",
+            "COURSE-WR"
+          ]
+        },
+        {
+          "id": "REG-OPT-2-0",
+          "title": "Isha Rao",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24041",
+            "COURSE-LAB"
+          ]
+        },
+        {
+          "id": "REG-OPT-2-1",
+          "title": "Kabir Sethi",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24052",
+            "COURSE-LAB"
+          ]
+        },
+        {
+          "id": "REG-OPT-2-2",
+          "title": "Tara Menon",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24068",
+            "COURSE-LAB"
+          ]
+        },
+        {
+          "id": "REG-OPT-2-3",
+          "title": "Zoya Khan",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24073",
+            "COURSE-LAB"
+          ]
+        },
+        {
+          "id": "REG-OPT-2-4",
+          "title": "Dev Kapur",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24074",
+            "COURSE-LAB"
+          ]
+        },
+        {
+          "id": "REG-OPT-2-5",
+          "title": "Maya Nair",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24075",
+            "COURSE-LAB"
+          ]
+        },
+        {
+          "id": "REG-OPT-2-6",
+          "title": "Ali Mirza",
+          "status": "Registered",
+          "term": "2026 autumn",
+          "links": [
+            "AST-24076",
+            "COURSE-LAB"
+          ]
+        }
+      ]
+    },
+    "08": {
+      "purpose": "Each class has a time, a room and a teacher.",
+      "records": [
+        {
+          "id": "CLASS-01",
+          "title": "Data Structures",
+          "status": "Scheduled",
+          "date": "2026-11-20",
+          "startTime": "09:00",
+          "links": [
+            "COURSE-CS201",
+            "ROOM-B204",
+            "EMP-101"
+          ]
+        },
+        {
+          "id": "CLASS-02",
+          "title": "Interface Design",
+          "status": "Scheduled",
+          "date": "2026-11-20",
+          "startTime": "10:30",
+          "links": [
+            "COURSE-UX",
+            "ROOM-S02",
+            "EMP-102"
+          ]
+        },
+        {
+          "id": "CLASS-03",
+          "title": "Programming Studio",
+          "status": "Scheduled",
+          "date": "2026-11-20",
+          "startTime": "13:00",
+          "links": [
+            "COURSE-LAB",
+            "ROOM-B204",
+            "EMP-101"
+          ]
+        },
+        {
+          "id": "CLASS-04",
+          "title": "Technical Writing",
+          "status": "Scheduled",
+          "date": "2026-11-20",
+          "startTime": "14:30",
+          "links": [
+            "COURSE-WR",
+            "ROOM-A102",
+            "EMP-103"
+          ]
+        }
+      ]
+    },
+    "09": {
+      "purpose": "See who came to class each teaching day.",
+      "records": [
+        {
+          "id": "ROLL-2026-11-09",
+          "title": "Morning roll call",
+          "status": "Marked",
+          "date": "2026-11-09",
+          "presentStudentIds": [
+            "AST-24041",
+            "AST-24052",
+            "AST-24068",
+            "AST-24073",
+            "AST-24074",
+            "AST-24075",
+            "AST-24076",
+            "AST-24077"
+          ],
+          "links": [
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "ROLL-2026-11-10",
+          "title": "Morning roll call",
+          "status": "Marked",
+          "date": "2026-11-10",
+          "presentStudentIds": [
+            "AST-24041",
+            "AST-24052",
+            "AST-24068",
+            "AST-24073",
+            "AST-24074",
+            "AST-24075",
+            "AST-24076",
+            "AST-24077",
+            "AST-24081"
+          ],
+          "links": [
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "ROLL-2026-11-11",
+          "title": "Morning roll call",
+          "status": "Marked",
+          "date": "2026-11-11",
+          "presentStudentIds": [
+            "AST-24041",
+            "AST-24052",
+            "AST-24068",
+            "AST-24073",
+            "AST-24074",
+            "AST-24075",
+            "AST-24080",
+            "AST-24081"
+          ],
+          "links": [
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "ROLL-2026-11-12",
+          "title": "Morning roll call",
+          "status": "Marked",
+          "date": "2026-11-12",
+          "presentStudentIds": [
+            "AST-24041",
+            "AST-24052",
+            "AST-24068",
+            "AST-24073",
+            "AST-24074",
+            "AST-24075",
+            "AST-24076",
+            "AST-24079",
+            "AST-24080",
+            "AST-24081"
+          ],
+          "links": [
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "ROLL-2026-11-13",
+          "title": "Morning roll call",
+          "status": "Marked",
+          "date": "2026-11-13",
+          "presentStudentIds": [
+            "AST-24041",
+            "AST-24052",
+            "AST-24068",
+            "AST-24073",
+            "AST-24074",
+            "AST-24078",
+            "AST-24079",
+            "AST-24080",
+            "AST-24081"
+          ],
+          "links": [
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "ROLL-2026-11-16",
+          "title": "Morning roll call",
+          "status": "Marked",
+          "date": "2026-11-16",
+          "presentStudentIds": [
+            "AST-24041",
+            "AST-24052",
+            "AST-24068",
+            "AST-24073",
+            "AST-24077",
+            "AST-24078",
+            "AST-24079",
+            "AST-24080",
+            "AST-24081"
+          ],
+          "links": [
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "ROLL-2026-11-17",
+          "title": "Morning roll call",
+          "status": "Marked",
+          "date": "2026-11-17",
+          "presentStudentIds": [
+            "AST-24041",
+            "AST-24052",
+            "AST-24068",
+            "AST-24073",
+            "AST-24076",
+            "AST-24077",
+            "AST-24078",
+            "AST-24079",
+            "AST-24080",
+            "AST-24081"
+          ],
+          "links": [
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "ROLL-2026-11-18",
+          "title": "Morning roll call",
+          "status": "Marked",
+          "date": "2026-11-18",
+          "presentStudentIds": [
+            "AST-24041",
+            "AST-24052",
+            "AST-24075",
+            "AST-24076",
+            "AST-24077",
+            "AST-24078",
+            "AST-24079",
+            "AST-24080",
+            "AST-24081"
+          ],
+          "links": [
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "ROLL-2026-11-19",
+          "title": "Morning roll call",
+          "status": "Marked",
+          "date": "2026-11-19",
+          "presentStudentIds": [
+            "AST-24041",
+            "AST-24052",
+            "AST-24068",
+            "AST-24073",
+            "AST-24074",
+            "AST-24075",
+            "AST-24076",
+            "AST-24077",
+            "AST-24078",
+            "AST-24079",
+            "AST-24080",
+            "AST-24081"
+          ],
+          "links": [
+            "COURSE-CS201"
+          ]
+        },
+        {
+          "id": "ROLL-2026-11-20",
+          "title": "Morning roll call",
+          "status": "Marked",
+          "date": "2026-11-20",
+          "presentStudentIds": [
+            "AST-24041",
+            "AST-24052",
+            "AST-24073",
+            "AST-24074",
+            "AST-24075",
+            "AST-24076",
+            "AST-24077",
+            "AST-24078",
+            "AST-24079",
+            "AST-24080",
+            "AST-24081"
+          ],
+          "links": [
+            "COURSE-CS201"
+          ]
+        }
+      ]
+    }
+  },
+  "intake": "2025–26"
+}

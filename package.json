@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "node --disable-warning=ExperimentalWarning server.mjs",
+    "dev:access": "node --disable-warning=ExperimentalWarning server.mjs --local-access",
     "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.mjs",
     "start": "node production/start.mjs"
   },

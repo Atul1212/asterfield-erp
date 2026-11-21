@@ -1,6 +1,6 @@
 # 04 · Admissions & CRM
 
-Current delivery: **Enquiry and review demo built**. This spec describes the production slice. Shared rules are in [architecture](../../ARCHITECTURE.md), [permissions](../../PERMISSIONS.md), and [integration contracts](../../INTEGRATION.md).
+Current delivery: **Local enquiry workflow connected to published website programmes**. The public form supplies a submission UUID, so a retry returns the same enquiry rather than creating another. Staff can search and filter the queue, inspect status history and add review notes. Closing an enquiry requires a reason. Status changes reject stale expected values and use Module 01 admissions permissions. Programme IDs are accepted only while published in Module 03. Application forms, document verification, offers, intake seat reservations, campus scope and the Module 05 enrolment handoff remain separate implementation work. Shared rules are in [architecture](../../ARCHITECTURE.md), [permissions](../../PERMISSIONS.md), and [integration contracts](../../INTEGRATION.md).
 
 ## Scope and data ownership
 
@@ -12,7 +12,7 @@ Directly required by: [05 Student information system](../05-student-records/READ
 
 ## Workflow and state
 
-Enquiry enters campus queue. Staff contacts applicant, creates an application and verifies documents. Decision approver issues an offer. On verified offer acceptance, orchestration asks Student Records to enrol the applicant.
+An enquiry enters the local queue and staff review or contact the applicant. The planned production flow continues by creating an application, verifying documents, recording an approval and issuing an offer. On verified offer acceptance, orchestration asks Student Records to enrol the applicant. Those later stages require authoritative academic offerings, campus/intake masters and student identity contracts.
 
 **Lifecycle:** Enquiry: New → Reviewing → Contacted → Closed. Application: Draft → Submitted → Verified → Offered → Accepted, Rejected or Withdrawn. Enforce transitions in the owner service. Where this spec requires approval, persist the actor, decision, effective time and reason as part of the change.
 

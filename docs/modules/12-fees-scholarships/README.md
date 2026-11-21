@@ -1,6 +1,6 @@
 # 12 · Fees & scholarships
 
-Current delivery: **Sample fee balances only**. This spec describes the production slice. Shared rules are in [architecture](../../ARCHITECTURE.md), [permissions](../../PERMISSIONS.md), and [integration contracts](../../INTEGRATION.md).
+Current delivery: **Local editable fee ledger**. The Super Admin student profile can create invoices and charge lines and shows calculated balances against manually entered payments. Seeded charge categories are illustrative. Fee plans, concessions, scholarships, instalments, payment verification, reversals and refunds remain pending. See the [student and finance contract](../05-student-records/student-finance-contract.md). The rest of this document specifies the production slice. Shared rules are in [architecture](../../ARCHITECTURE.md), [permissions](../../PERMISSIONS.md), and [integration contracts](../../INTEGRATION.md).
 
 ## Scope and data ownership
 

@@ -1,0 +1,12 @@
+.access-header{background:var(--paper);border-bottom:1px solid var(--line)}
+.access-header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:15px}
+.access-main{padding-block:30px 55px}.access-main h1{font:600 clamp(1.8rem,6vw,3rem)/1.1 var(--serif);color:var(--wine-dark);margin:10px 0}
+.access-main h2{margin:0 0 10px}.access-main .access-card{max-width:550px;margin-inline:auto;padding:clamp(18px,5vw,33px)}
+.access-main form{display:grid;gap:12px;margin-top:13px}.access-main label{font-weight:650}.access-main label input:not([type=checkbox]),.access-main label select{margin-top:5px}
+.access-main fieldset{display:grid;gap:8px;border:1px solid var(--line);border-radius:7px;padding:10px 12px;margin:0;min-width:0}
+.access-main fieldset label{font-size:.9rem}.access-main input[type=checkbox]{accent-color:var(--wine)}
+.access-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}.access-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px;margin-block:18px}
+.access-main .panel{margin-bottom:12px}.access-main table form{min-width:165px;margin:0;gap:4px}
+#access-status:not(:empty){margin-bottom:16px;border:1px solid var(--line);background:white;padding:9px 12px;border-radius:8px;overflow-wrap:anywhere}
+.access-main .muted{margin-block:8px}.access-title{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.access-audit{padding-left:20px}.access-audit li{margin-bottom:5px;font-size:.87rem}.access-main :disabled{opacity:.55}

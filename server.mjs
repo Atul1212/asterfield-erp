@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { createDatabase, statuses } from './db.mjs';
 import { directory, programs, roles } from './public/data.mjs';
+import {events as websiteEvents} from './public/catalog.mjs';
+import {createLocalAccess} from './local-access.mjs';
 
 const root=fileURLToPath(new URL('.',import.meta.url));
 const publicDir=resolve(root,'public');
@@ -30,8 +32,9 @@ async function input(req) {
   return value;
 }
 
-export function createApp(filename) {
+export function createApp(filename,{accessFile,bootstrapPassword}={}) {
   if (process.env.NODE_ENV==='production') throw new Error('Use npm start for the production ERP entry point.');
+  const access=accessFile?createLocalAccess(accessFile,bootstrapPassword):null;
   const db=createDatabase(filename);
   const sessions=new Map(), updates=new Set();
   function notifyAdmissions(){
@@ -54,8 +57,17 @@ export function createApp(filename) {
       let session=sessions.get(token);
       if (session && session.expires<Date.now()) { sessions.delete(token); session=undefined; }
       const role=session?.role;
+      const allows=(key,demoRole)=>{
+        if(!access)return role===demoRole;
+        const me=access.principal(req);
+        return !!me&&!me.mustChange&&me.permissions.includes(key);
+      };
       if (pathname.startsWith('/api/')) {
         if (!['GET','HEAD'].includes(method) && req.headers.origin && req.headers.origin!==base.origin) return send(403,{error:'Cross-origin request denied.'});
+        if (pathname.startsWith('/api/access/')&&access) return await access.handle(req,pathname,send,input,access.principal(req));
+        if(pathname==='/api/content'&&method==='GET')
+          return send(200,access?access.publishedContent():{programs,events:websiteEvents});
+        if (pathname==='/api/session'&&access) return send(404,{error:'Use the local identity portal.'});
         if (pathname==='/api/session'&&method==='GET') return send(200,{role:role||null});
         if (pathname==='/api/session'&&method==='POST') {
           const body=await input(req);
@@ -73,45 +85,53 @@ export function createApp(filename) {
         if(pathname==='/api/enquiries'&&method==='POST'){
           const body=await input(req);
           const name=clean(body.name,80),email=clean(body.email,160),message=clean(body.message,1000);
+          const requestId=body.requestId;
           if(name.length<2||name.length>80||email.length>160||!/^\S+@\S+\.\S+$/.test(email)||
-              !programs.some(p=>p.id===body.programId)||message.length>1000||body.consent!==true){
+              !(access?access.publishedProgram(body.programId):programs.some(p=>p.id===body.programId))||message.length>1000||body.consent!==true||
+              (requestId!==undefined&&(typeof requestId!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)))){
             return send(400,{error:'Check your name, email, programme and consent.'});
           }
-          const result=db.create({name,email,programId:body.programId,message});
-          notifyAdmissions();
-          return send(201,result);
+          const result=db.create({name,email,programId:body.programId,message,requestId});
+          if(!result.replayed)notifyAdmissions();
+          return send(result.replayed?200:201,result);
         }
         if(pathname==='/api/enquiries/stream'&&method==='GET'){
-          if(role!=='admin') return send(403,{error:'Admin demo required.'});
+          if(!allows('admissions.read','admin')) return send(403,{error:'Admissions read access required.'});
           res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform','Connection':'keep-alive'});
           res.write(': ready\n\n');
           updates.add(res);
           const keep=setInterval(()=>{
-            if(!sessions.has(token)||session.expires<Date.now()) return res.end();
+            if(access?!allows('admissions.read','admin'):(!sessions.has(token)||session.expires<Date.now())) return res.end();
             res.write(': heartbeat\n\n');
           },15000);
           res.on('close',()=>{updates.delete(res);clearInterval(keep);});
           return;
         }
         if(pathname==='/api/enquiries'&&method==='GET'){
-          if(role!=='admin') return send(403,{error:'Admin demo required.'});
+          if(!allows('admissions.read','admin')) return send(403,{error:'Admissions read access required.'});
           return send(200,{records:db.list()});
         }
         const enquiryId=pathname.match(/^\/api\/enquiries\/(AST-(?:E\d{4}|[A-F0-9]{10}))$/)?.[1];
         if(enquiryId&&['PATCH','GET'].includes(method)){
-          if(role!=='admin') return send(403,{error:'Admin demo required.'});
+          const permission=method==='PATCH'?'admissions.review':'admissions.read';
+          if(!allows(permission,'admin')) return send(403,{error:'Admissions permission required.'});
           if(method==='GET') return send(200,{history:db.history(enquiryId)});
           const body=await input(req);
+          if(!allows(permission,'admin')) return send(403,{error:'Admissions permission required.'});
           if(!statuses.includes(body.status)||!statuses.includes(body.expected)) return send(400,{error:'Invalid status.'});
-          const result=db.transition(enquiryId,body.status,body.expected);
+          const note=clean(body.note,500);
+          if(note.length>500||(body.status==='Closed'&&note.length<5))return send(400,{error:'Add a closure reason of at least 5 characters.'});
+          const result=db.transition(enquiryId,body.status,body.expected,access?.principal(req)?.username,note);
           if(result===null)return send(404,{error:'Enquiry not found.'});
           if(result===false)return send(409,{error:'Invalid transition or status changed. Refresh and try again.'});
           notifyAdmissions();
           return send(200,result);
         }
         if(pathname==='/api/attendance'&&['GET','PUT'].includes(method)){
-          if(role!=='faculty')return send(403,{error:'Faculty demo required.'});
+          const permission=method==='PUT'?'attendance.write':'attendance.read';
+          if(!allows(permission,'faculty'))return send(403,{error:'Attendance permission required.'});
           const body=method==='PUT'?await input(req):null;
+          if(body&&!allows(permission,'faculty'))return send(403,{error:'Attendance permission required.'});
           const date=body?.date??new URL(req.url,base).searchParams.get('date');
           if(!validDay(date))return send(400,{error:'Choose a valid class date.'});
           if(body){
@@ -125,7 +145,7 @@ export function createApp(filename) {
         return send(404,{error:'API route not found.'});
       }
       if(!['HEAD','GET'].includes(method))return send(405,{error:'Method not allowed.'});
-      const page=pathname==='/'?'index.html':pathname==='/portal'||pathname==='/portal/'?'portal.html':decodeURIComponent(pathname).slice(1);
+      const page=pathname==='/'?'index.html':pathname==='/portal'||pathname==='/portal/'?(access?'access.html':'portal.html'):decodeURIComponent(pathname).slice(1);
       const file=resolve(publicDir,page);
       if(!file.startsWith(publicDir+sep)||!contentTypes[extname(file)])return send(404,{error:'Page not found.'});
       const stat=statSync(file,{throwIfNoEntry:false});
@@ -138,7 +158,7 @@ export function createApp(filename) {
       if(!error.status)console.error(error);
     }
   });
-  server.on('close',()=>db.close());
+  server.on('close',()=>{db.close();access?.close();});
   return server;
 }
 
@@ -146,5 +166,8 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const dataDir=resolve(root,'data');
   mkdirSync(dataDir,{recursive:true});
   const port=Number(process.env.PORT||4173);
-  createApp(resolve(dataDir,'college.sqlite')).listen(port,'127.0.0.1',()=>console.log(`Asterfield College is ready at http://127.0.0.1:${port}`));
+  const useAccess=process.argv.includes('--local-access');
+  const options=useAccess?{accessFile:resolve(dataDir,'local-access.sqlite'),bootstrapPassword:process.env.ASTERFIELD_ADMIN_PASSWORD}:{};
+  createApp(resolve(dataDir,useAccess?'college-access.sqlite':'college.sqlite'),options)
+    .listen(port,'127.0.0.1',()=>console.log(`Asterfield College is ready at http://127.0.0.1:${port}/portal`));
 }

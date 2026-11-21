@@ -1,6 +1,6 @@
 # 03 · Public website & content
 
-Current delivery: **Public demo built**. This spec describes the production slice. Shared rules are in [architecture](../../ARCHITECTURE.md), [permissions](../../PERMISSIONS.md), and [integration contracts](../../INTEGRATION.md).
+Current delivery: **Local connected content workflow**. Programmes and events are seeded into the local SQLite content store. Staff with content permissions can save drafts, submit for review, approve, publish and archive. The public website reads only published records. Draft edits retain the previously published version until approval and publication. Enquiries accept only currently published programme IDs. Revisions and actor actions are recorded. The production owner service, campus scope, localized content, scheduled publication and integration with an authoritative academic programme catalogue remain to be built. Shared rules are in [architecture](../../ARCHITECTURE.md), [permissions](../../PERMISSIONS.md), and [integration contracts](../../INTEGRATION.md).
 
 ## Scope and data ownership
 
@@ -12,7 +12,7 @@ No hard downstream build prerequisite. Event consumers are listed below.
 
 ## Workflow and state
 
-Editor prepares a programme card and event; reviewer previews the draft; publisher pushes a scheduled or immediate version. The enquiry CTA calls Admissions with the selected programme ID.
+Editor prepares a programme card and event; another account reviews the draft; a publisher pushes the approved version. The enquiry CTA calls Admissions with the selected published programme ID. A revision number prevents a stale edit or approval. The local workflow publishes immediately.
 
 **Lifecycle:** Draft → In review → Published → Archived. Enforce transitions in the owner service. Where this spec requires approval, persist the actor, decision, effective time and reason as part of the change.
 

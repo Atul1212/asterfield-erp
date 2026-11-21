@@ -1,6 +1,6 @@
 # 05 · Student information system
 
-Current delivery: **Sample directory only**. This spec describes the production slice. Shared rules are in [architecture](../../ARCHITECTURE.md), [permissions](../../PERMISSIONS.md), and [integration contracts](../../INTEGRATION.md).
+Current delivery: **Local editable student profile and fee ledger**. The local Super Admin workspace now stores student profiles, invoice charge lines, manual payments and profile history in SQLite. The student screen shows assigned amounts, payment date and mode, remaining balance and linked record details. New charges and payments update the sample snapshot used by overview and module charts. See the [student and finance contract](student-finance-contract.md) for ownership and production gates. Shared rules are in [architecture](../../ARCHITECTURE.md), [permissions](../../PERMISSIONS.md), and [integration contracts](../../INTEGRATION.md).
 
 ## Scope and data ownership
 

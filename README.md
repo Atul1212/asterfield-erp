@@ -6,6 +6,8 @@ Local first build for a fictional multi-campus college. The public college site 
 
 For institutional sign-in and campus membership setup, see [production deployment](docs/PRODUCTION.md). The local demo instructions below are for development.
 
+For username/password and OTP testing with a Super Admin and custom roles, see the [local access guide](docs/LOCAL-ACCESS.md).
+
 Install Node.js 24.12 or a newer 24.x release. In this folder:
 
 ```bash

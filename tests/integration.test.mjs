@@ -45,7 +45,7 @@ test('public enquiry creates a live event, valid transition and persisted histor
     assert.equal(queue.records.find(r=>r.id===id).program_id,'cs');
     assert.equal((await call('/api/enquiries/'+id,'PATCH',{status:'Contacted',expected:'New'},admin)).status,409);
     assert.equal((await call('/api/enquiries/'+id,'PATCH',{status:'Reviewing',expected:'New'},admin)).status,200);
-    assert.equal((await call('/api/enquiries/'+id,'PATCH',{status:'Closed',expected:'New'},admin)).status,409);
+    assert.equal((await call('/api/enquiries/'+id,'PATCH',{status:'Closed',expected:'New',note:'Applicant withdrew enquiry.'},admin)).status,409);
     await reader.cancel();
     await new Promise(resolve=>server.close(resolve));
     await start();
@@ -69,6 +69,23 @@ test('invalid enquiry fields and attendance date fail before writing',async()=>{
   assert.equal((await call('/api/enquiries','POST',{...body,consent:true,programId:'invalid'})).status,400);
   const faculty=await session('faculty');
   assert.equal((await call('/api/attendance?date=2026-02-31','GET',undefined,faculty)).status,400);
+});
+test('retries reuse one enquiry and closing requires an auditable reason',async()=>{
+  const admin=await session('admin');
+  const requestId='78f4c8e2-5982-43c2-bd34-d82f81dbb271';
+  const payload={name:'Retry Applicant',email:'retry@example.test',programId:'cs',message:'Please contact me.',consent:true,requestId};
+  const first=await call('/api/enquiries','POST',payload);
+  assert.equal(first.status,201);
+  const created=await first.json();
+  const second=await call('/api/enquiries','POST',payload);
+  assert.equal(second.status,200);
+  assert.equal((await second.json()).id,created.id);
+  assert.equal((await call('/api/enquiries','POST',{...payload,message:'Different request'})).status,409);
+  assert.equal((await call('/api/enquiries/'+created.id,'PATCH',{status:'Closed',expected:'New'},admin)).status,400);
+  assert.equal((await call('/api/enquiries/'+created.id,'PATCH',{status:'Closed',expected:'New',note:'Applicant no longer interested.'},admin)).status,200);
+  const history=await (await call('/api/enquiries/'+created.id,'GET',undefined,admin)).json();
+  assert.equal(history.history.length,2);
+  assert.equal(history.history[1].note,'Applicant no longer interested.');
 });
 test('faculty roster write persists and rejects a mismatched roster',async()=>{
   const faculty=await session('faculty');

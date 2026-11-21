@@ -4,7 +4,7 @@
     "slug": "identity-access",
     "title": "Identity & access",
     "requires": [],
-    "status": "Demo role switch only"
+    "status": "Local access tested; production identity foundation awaiting staging"
   },
   {
     "id": "02",

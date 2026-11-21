@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { randomBytes } from 'node:crypto';
+import { randomBytes,createHash } from 'node:crypto';
 
 export const statuses = ['New','Reviewing','Contacted','Closed'];
 export const transitions = {
@@ -27,9 +27,14 @@ export function createDatabase(filename) {
       PRIMARY KEY (session_date,student_id)
     ) STRICT;
     CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY) STRICT;
+    CREATE TABLE IF NOT EXISTS enquiry_submission (
+      request_id TEXT PRIMARY KEY, payload_hash TEXT NOT NULL, enquiry_id TEXT NOT NULL REFERENCES enquiry(id)
+    ) STRICT;
   `);
+  if(!db.prepare("PRAGMA table_info(enquiry_history)").all().some(column=>column.name==='note'))
+    db.exec("ALTER TABLE enquiry_history ADD COLUMN note TEXT NOT NULL DEFAULT ''");
   const insert = db.prepare('INSERT INTO enquiry VALUES (?,?,?,?,?,?,?,?)');
-  const history = db.prepare('INSERT INTO enquiry_history (enquiry_id,from_status,to_status,at,actor) VALUES (?,?,?,?,?)');
+  const history = db.prepare('INSERT INTO enquiry_history (enquiry_id,from_status,to_status,at,actor,note) VALUES (?,?,?,?,?,?)');
   const atomic = work => {
     db.exec('BEGIN IMMEDIATE');
     try { const data=work(); db.exec('COMMIT'); return data; }
@@ -46,31 +51,39 @@ export function createDatabase(filename) {
     rows.forEach((row,index) => {
       const date=new Date(Date.UTC(2026,10,19-index,10)).toISOString();
       insert.run(...row,date,date);
-      history.run(row[0],null,row[5],date,'seed');
+      history.run(row[0],null,row[5],date,'seed','');
     });
     db.prepare("INSERT INTO metadata VALUES ('seed-v1')").run();
   });
   return {
     close:()=>db.close(),
     list:()=>db.prepare('SELECT * FROM enquiry ORDER BY created_at DESC').all(),
-    history:id=>db.prepare('SELECT from_status,to_status,at,actor FROM enquiry_history WHERE enquiry_id=? ORDER BY seq').all(id),
+    history:id=>db.prepare('SELECT from_status,to_status,at,actor,note FROM enquiry_history WHERE enquiry_id=? ORDER BY seq').all(id),
     create(input) {
-      const id='AST-'+randomBytes(5).toString('hex').toUpperCase();
-      const at=new Date().toISOString();
-      atomic(()=>{
+      const payloadHash=createHash('sha256').update(JSON.stringify([input.name,input.email,input.programId,input.message])).digest('hex');
+      return atomic(()=>{
+        const prior=input.requestId?db.prepare('SELECT payload_hash,enquiry_id FROM enquiry_submission WHERE request_id=?').get(input.requestId):null;
+        if(prior){
+          if(prior.payload_hash!==payloadHash)throw Object.assign(Error('This submission ID was used for different details.'),{status:409});
+          const row=db.prepare('SELECT created_at,status FROM enquiry WHERE id=?').get(prior.enquiry_id);
+          return {id:prior.enquiry_id,status:row.status,createdAt:row.created_at,replayed:true};
+        }
+        const id='AST-'+randomBytes(5).toString('hex').toUpperCase();
+        const at=new Date().toISOString();
         insert.run(id,input.name,input.email,input.programId,input.message,'New',at,at);
-        history.run(id,null,'New',at,'visitor');
+        history.run(id,null,'New',at,'visitor','');
+        if(input.requestId)db.prepare('INSERT INTO enquiry_submission VALUES (?,?,?)').run(input.requestId,payloadHash,id);
+        return {id,status:'New',createdAt:at,replayed:false};
       });
-      return { id,status:'New',createdAt:at };
     },
-    transition(id,status,expected) {
+    transition(id,status,expected,actor='demo-admin',note='') {
       return atomic(()=>{
         const row=db.prepare('SELECT * FROM enquiry WHERE id=?').get(id);
         if (!row) return null;
         if (row.status!==expected || !transitions[row.status].includes(status)) return false;
         const at=new Date().toISOString();
         db.prepare('UPDATE enquiry SET status=?,updated_at=? WHERE id=?').run(status,at,id);
-        history.run(id,row.status,status,at,'demo-admin');
+        history.run(id,row.status,status,at,actor,note);
         return {...row,status,updated_at:at};
       });
     },
