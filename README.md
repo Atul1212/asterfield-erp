@@ -41,3 +41,5 @@ Run `npm test` for the integration checks. The tests use a separate temporary da
 - [Prompt for the next module](docs/NEXT-MODULE.md)
 
 Source is arranged for a Git repository. The package includes the project files and docs. SQLite data and temporary reports are ignored. Connect the remote only when ready to share the project.
+
+The [database workspace runbook](docs/DATABASE-WORKSPACES.md) covers all 23 module desks, local and hosted setup, approvals and verification.

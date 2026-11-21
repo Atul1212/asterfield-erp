@@ -43,7 +43,7 @@ export function studentDetail(data){
       ${invoices.map(row=>`<article class="student-invoice"><header><div><h3>${esc(row.title)}</h3><span>${esc(row.id)} · Due ${esc(row.due_on)}</span></div><b>${esc(row.status)}</b></header>
       <div class="invoice-totals"><span>Charged <strong>${money(row.charged)}</strong></span><span>Paid <strong>${money(row.paid)}</strong></span><span>Balance <strong>${money(row.balance)}</strong></span></div>
       <h4>Charges</h4><div class="fee-lines">${row.charges.map(line=>`<div><span>${esc(line.category)} · ${esc(line.label)}</span><b>${money(line.amount_paise)}</b></div>`).join('')||'<p>No charges assigned yet.</p>'}</div>
-      <h4>Payments</h4><div class="fee-lines">${row.payments.map(payment=>`<div><span>${esc(payment.paid_on)} · ${esc(payment.method)} · ${esc(payment.reference)}</span><b>${money(payment.amount_paise)}</b></div>`).join('')||'<p>No payments recorded.</p>'}</div>
+      ${row.credits?.length?'<h4>Scholarships and credits</h4>'+row.credits.map(c=>'<p>'+esc(c.label)+' · −'+money(c.amount_paise)+'</p>').join(''):''}<h4>Payments</h4><div class="fee-lines">${row.payments.map(payment=>`<div><span>${esc(payment.paid_on)} · ${esc(payment.method)} · ${esc(payment.reference)}</span><b>${money(payment.amount_paise)}</b></div>`).join('')||'<p>No payments recorded.</p>'}</div>
       <details class="feature-details"><summary>Add charge</summary><form data-op="student-charge" data-invoice="${esc(row.id)}">
         ${field('category','Category')}${field('label','Charge description')}${moneyField()}${button('Assign charge')}</form></details>
       <details class="feature-details"><summary>Record payment</summary><form data-op="student-payment" data-invoice="${esc(row.id)}">

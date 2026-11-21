@@ -2,6 +2,7 @@ import {readFile} from 'node:fs/promises';
 import pg from 'pg';
 import * as client from 'openid-client';
 import {missingProductionSettings, readConfig, readListenerConfig} from './config.mjs';
+import {pgOperations} from '../operations/postgres.mjs';
 import {setupServer} from './setup.mjs';
 import {identityStore} from './identity.mjs';
 import {productionServer} from './http.mjs';
@@ -38,7 +39,7 @@ async function startProduction() {
       return tokens.claims();
     }
   };
-  const app=productionServer({origin:config.origin,store:identityStore(pool),oidc,ready});
+  const app=productionServer({origin:config.origin,store:identityStore(pool),operations:process.env.ERP_DEMO_WORKSPACES==='true'?pgOperations(pool):null,oidc,ready});
   app.listen(config.port,config.bindHost,()=>console.log(`Production identity listening on ${config.bindHost}:${config.port}`));
   for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>app.close(async()=>{await pool.end();}));
 }

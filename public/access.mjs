@@ -1,7 +1,8 @@
+import {checkRequest} from './module-workflows.mjs';
 import {wireOverview} from './overview-interactions.mjs';
 import {openOfficeSearch} from './office-search.mjs';
 import {workbench,panes,visibleRecords,recordRows,csvReport} from './office-workbench.mjs';
-import {loadOfficeSnapshot,demoWorkRepository} from './office-data.mjs';
+import {loadOfficeSnapshot,officeWorkRepository} from './office-data.mjs';
 import {moduleChart} from './module-charts.mjs';
 import {api,esc} from './ui.mjs';
 import {overview,moduleFlow,moduleGroups,directoryScreen,recordScreen,contactKey,validContact} from './campus-overview.mjs';
@@ -98,7 +99,7 @@ async function workspace(){
   const selected=section;
   if(user.super&&(selected==='overview'||selected==='modules'||/^(module|sample)-/.test(selected))){
     const {snapshot,modules}=snapshotData??=await loadOfficeSnapshot();
-    if(!workRepo||workAccount!==user.id){workRepo=demoWorkRepository(snapshot,user);workAccount=user.id;}
+    if(!workRepo||workAccount!==user.id){workRepo=officeWorkRepository();workAccount=user.id;}
     if(selected==='overview')return overview(snapshot,week,modules);
     if(selected==='modules')return directoryScreen(modules,snapshot);
     if(selected.startsWith('module-')){
@@ -292,7 +293,7 @@ view.addEventListener('submit',event=>{
     let message='Saved.';
     if(op==='create-work'){
       const id=form.closest('[data-module-desk]').dataset.moduleDesk;
-      try{await workRepo.create(id,data);}catch(error){form.querySelector('.dialog-error').textContent=error.message;return;}
+      try{checkRequest(id,data,snapshotData.snapshot);await workRepo.create(id,data);}catch(error){form.querySelector('.dialog-error').textContent=error.message;return;}
       form.closest('dialog').close();
       if(location.hash==='#module-'+id+'/work')await refresh();else location.hash='module-'+id+'/work';
       return;

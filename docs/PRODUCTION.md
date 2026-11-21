@@ -11,6 +11,10 @@ The production entry point serves the college website at `/` and institutional s
 
 The service uses [openid-client authorization-code validation](https://github.com/panva/openid-client/blob/main/docs/functions/authorizationCodeGrant.md) with PKCE, state and nonce. The test suite exercises PostgreSQL SQL through PGlite and supplies a mock identity provider adapter. Institution management screens, invitations, delegated role administration, an MFA claim enforcement policy and business APIs remain later work.
 
+## Database workspaces
+
+The hosted campus demo supports database registers and office documents for all 23 modules. Apply the operations migration, seed the chosen campus and enable the service flag using the [database workspace runbook](DATABASE-WORKSPACES.md).
+
 ## Render web service
 
 Use `/livez` as Render’s Health Check Path. If any required identity or database setting is blank, Render logs the missing variable names and serves the public college website. The portal, authentication, API and database readiness routes return 503 until restart with a complete configuration. Invalid or unreachable configured dependencies still fail startup. Use `/healthz` for application readiness monitoring against the canonical host.

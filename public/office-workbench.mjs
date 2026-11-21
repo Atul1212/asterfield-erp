@@ -91,7 +91,7 @@ export function requestDialog(id,records,snapshot){
     <label>${esc(cfg.field)}<select class="control" name="category" required><option value="">Choose type</option>${options(cfg.choices)}</select></label>
     <label>${esc(cfg.detail)}${id==='12'?'<input class="control" type="number" step="0.01" min="0.01" name="detail" required>':'<textarea class="control" name="detail" rows="2" maxlength="240" required></textarea>'}</label>
     <label>Due date<input class="control" type="date" name="due" required value="${esc(snapshot.snapshotDate)}"></label>
-    <p class="dialog-note">Demo work is saved in this browser. Review history is saved with each item.</p><p class="dialog-error" aria-live="polite"></p><button class="desk-primary" type="submit">Create work item</button>
+    <p class="dialog-note">The college database keeps this request and its review history.</p><p class="dialog-error" aria-live="polite"></p><button class="desk-primary" type="submit">Create work item</button>
   </form></dialog>`;
 }
 export function workbench({id,modules,snapshot,pane,items,group,local}){
@@ -103,6 +103,6 @@ export function workbench({id,modules,snapshot,pane,items,group,local}){
     records:()=>register(id,g.records,true),work:()=>board(id,g.records,items),connections:()=>dependencies(id,modules,g.records,snapshot)};
   return `<div class="module-desk family-${groupClass}" data-module-desk="${id}"><a class="back-crumb" href="#modules">← All modules</a>
     <div class="desk-mast"><div class="desk-context">${icon(group.icon)}${esc(group.name)} <span>/</span> Module ${id}</div><div class="desk-title"><div><h1>${esc(m.title)}</h1><p>${esc(g.purpose)}</p></div><button class="desk-primary" data-new-work ${requestRecords(id,snapshot).length?'':'disabled title="No eligible source records"'}>＋ New ${esc(cfg.noun.toLowerCase())}</button></div>
-    <div class="desk-meta"><span>${icon('briefcase')}${esc(cfg.owner)}</span><span>${icon('layers')}${g.records.length} source records</span>${launch}</div></div>
+    <div class="desk-meta"><span>${icon('briefcase')}${esc(cfg.owner)}</span><span>${icon('layers')}${g.records.length} source records</span><a href="/register.html#${id}">Manage database register ↗</a>${launch}</div></div>
     <nav class="desk-tabs" aria-label="Module views">${toolbar}</nav>${(panels[pane]||panels.insights)()}${requestDialog(id,requestRecords(id,snapshot),snapshot)}</div>`;
 }

@@ -1,3 +1,5 @@
+import {filterView,permissionsFor} from './operations/permissions.mjs';
+import {sqliteOperations} from './operations/sqlite.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -9,6 +11,7 @@ const seriesDefaults=[['admin','Administration','AD'],['student','Student','STU'
 const loginLabel=name=>/^[a-z]+\d+$/.test(name)?name.toUpperCase():name;
 
 export const capabilities={
+  ...Object.fromEntries(moduleCatalog.flatMap(m=>['read','write'].map(mode=>['office.'+m.id+'.'+mode,(mode==='read'?'View ':'Manage ')+m.title+' demo register']))),
   'admissions.read':'View admissions enquiries and history',
   'admissions.review':'Update enquiry status',
   'attendance.read':'View the sample class attendance',
@@ -101,6 +104,7 @@ export function createLocalAccess(filename, bootstrapPassword){
     db.exec('COMMIT');
   }catch(error){db.close();throw error;}
   const studentLedger=createStudentLedger(db);
+  const office=sqliteOperations(db,studentLedger.snapshot);
   const dummy=hash(mint());
   const sessions=new Map(), challenges=new Map(), limits=new Map();
   const atomic=work=>{
@@ -174,7 +178,37 @@ export function createLocalAccess(filename, bootstrapPassword){
     }
     if(method==='GET'&&route==='snapshot'){
       needAdmin(me);
-      return send(200,{snapshot:studentLedger.snapshot(),modules:moduleCatalog.map(({id,title,requires})=>({id,title,requires}))});
+      return send(200,{snapshot:office.snapshot(),modules:moduleCatalog.map(({id,title,requires})=>({id,title,requires}))});
+    }
+    if(route==='office' && method==='GET'){
+      if(!me||me.mustChange)fail(403,'Sign in to view registers.');
+      return send(200,filterView(office.view(),permissionsFor(me)));
+    }
+    const officeRoute=/^office\/(0[1-9]|1[0-9]|2[0-3])(?:\/(work|history)(?:\/([a-zA-Z0-9-]+))?)?$/.exec(route);
+    if(officeRoute){
+      const [,module,action,id]=officeRoute;
+      if(!can(me,'office.'+module+'.read'))fail(403,'Register read permission required.');
+      if(method==='GET'&&action==='work')return send(200,office.queue(module));
+      if(method==='GET'&&action==='history'&&id){
+        const history=office.history(module,id);
+        if(!me.super){
+          const visible=permissionsFor(me).read;
+          const officeView=office.snapshot();
+          const ids=new Set(visible.flatMap(m=>officeView.modules[m].records.map(r=>r.id)));
+          for(const {payload} of history){
+            if(payload.links)payload.links=payload.links.filter(key=>ids.has(key));
+            if(payload.evidence)payload.evidence=payload.evidence.filter(r=>ids.has(r.id));
+          }
+        }
+        return send(200,history);
+      }
+      if(method==='POST'&&!action){
+        const body=await input(req);
+        const actor=principal(req);
+        if(!can(actor,'office.'+module+'.read')||!can(actor,'office.'+module+'.write'))fail(403,'Register write permission required.');
+        return send(200,office.command(module,body,'Account '+actor.id,actor.super?null:permissionsFor(actor)));
+      }
+      return send(405,{error:'Method unavailable.'});
     }
     if(method==='GET'&&route==='students'){
       needAdmin(me);

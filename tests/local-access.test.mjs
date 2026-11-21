@@ -39,7 +39,7 @@ test('local access requires OTP and enforces custom roles, approvals and reset',
   assert.equal(snapshot.data.snapshot.schemaVersion,1);
   assert.equal((await verify(attempt.data.challenge)).status,401);
   assert.equal((await call('/api/enquiries',{cookie:admin})).status,200);
-  assert.equal((await post('roles',{name:'Intake coordinator',permissions:['admissions.read']},admin)).status,200);
+  assert.equal((await post('roles',{name:'Intake coordinator',permissions:['admissions.read','office.15.read']},admin)).status,200);
   assert.equal((await post('roles',{name:'Fake',permissions:['superadmin']},admin)).status,400);
   assert.equal((await post('signup',{username:'applicant-one',password:newPass,super:true})).status,202);
   assert.equal((await begin('applicant-one',newPass)).status,401);
@@ -49,6 +49,12 @@ test('local access requires OTP and enforces custom roles, approvals and reset',
   assert.equal((await post('assign',{id,roleIds:[role]},admin)).status,200);
   assert.equal((await post('status',{id,status:'active'},admin)).status,200);
   const applicant=await login('applicant-one',newPass);
+  const library=await call('/api/access/office',{cookie:applicant});
+  assert.equal(library.status,200);
+  assert.deepEqual(library.data.modules.map(m=>m.id),['15']);
+  assert.equal(library.data.journal.length,0);
+  assert.equal((await post('office/15',{action:'document'},applicant)).status,403);
+  assert.equal((await call('/api/access/office/14/work',{cookie:applicant})).status,403);
   assert.equal((await call('/api/access/snapshot',{cookie:applicant})).status,403);
   assert.equal((await call('/api/enquiries',{cookie:applicant})).status,200);
   assert.equal((await post('assign',{id,roleIds:[role]},applicant)).status,403);

@@ -34,7 +34,7 @@ export function identityStore(pool) {
     },
     async memberships(token) {
       if (!isToken(token)) return [];
-      const {rows} = await pool.query(`SELECT i.id AS institution_id,i.name AS institution,c.id AS campus_id,c.name AS campus,m.role
+      const {rows} = await pool.query(`SELECT a.id AS account_id,i.id AS institution_id,i.name AS institution,c.id AS campus_id,c.name AS campus,m.role
         FROM erp_identity.session s JOIN erp_identity.account a ON a.id=s.account_id AND a.active
         JOIN erp_identity.membership m ON m.account_id=a.id AND m.active
         JOIN erp_identity.institution i ON i.id=m.institution_id

@@ -2,6 +2,12 @@ import {readFileSync} from 'node:fs';
 
 const assets = new Map([
   ['/','index.html','text/html; charset=utf-8'],
+  ['/register.html','register.html','text/html; charset=utf-8'],
+  ['/register.mjs','register.mjs','text/javascript; charset=utf-8'],
+  ['/register-definitions.mjs','register-definitions.mjs','text/javascript; charset=utf-8'],
+  ['/module-workflows.mjs','module-workflows.mjs','text/javascript; charset=utf-8'],
+  ['/document-types.mjs','document-types.mjs','text/javascript; charset=utf-8'],
+  ['/register.css','register.css','text/css; charset=utf-8'],
   ['/site.css','site.css','text/css; charset=utf-8'],
   ['/site.mjs','site.mjs','text/javascript; charset=utf-8'],
   ['/ui.mjs','ui.mjs','text/javascript; charset=utf-8'],

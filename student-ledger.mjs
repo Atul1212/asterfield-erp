@@ -36,6 +36,7 @@ export function createStudentLedger(db){
     category TEXT NOT NULL,label TEXT NOT NULL,amount_paise INTEGER NOT NULL CHECK(amount_paise>0),
     created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
+  CREATE TABLE IF NOT EXISTS fee_credit (id TEXT PRIMARY KEY,invoice_id TEXT NOT NULL REFERENCES fee_invoice(id),label TEXT NOT NULL,amount_paise INTEGER NOT NULL CHECK(amount_paise>0));
   CREATE TABLE IF NOT EXISTS fee_payment (
     id TEXT PRIMARY KEY,invoice_id TEXT NOT NULL REFERENCES fee_invoice(id),
     amount_paise INTEGER NOT NULL CHECK(amount_paise>0),
@@ -70,8 +71,8 @@ export function createStudentLedger(db){
   const payments=id=>db.prepare('SELECT * FROM fee_payment WHERE invoice_id=? ORDER BY paid_on,id').all(id);
   const total=rows=>rows.reduce((sum,row)=>sum+row.amount_paise,0);
   const invoiceDetail=row=>{
-    const lines=charges(row.id),received=payments(row.id),charged=total(lines),paid=total(received);
-    return {...row,charges:lines,payments:received,charged,paid,balance:charged-paid,status:charged===0?'Unbilled':paid>=charged?'Settled':paid?'Part paid':'Unpaid'};
+    const lines=charges(row.id),received=payments(row.id),credits=db.prepare('SELECT * FROM fee_credit WHERE invoice_id=? ORDER BY id').all(row.id),charged=total(lines)-total(credits),paid=total(received);
+    return {...row,charges:lines,credits,payments:received,charged,paid,balance:charged-paid,status:!lines.length?'Unbilled':paid>=charged?'Settled':paid?'Part paid':'Unpaid'};
   };
   const uuid=prefix=>prefix+'-'+randomBytes(6).toString('hex').toUpperCase();
   function detail(id){
