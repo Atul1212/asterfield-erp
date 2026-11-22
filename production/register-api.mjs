@@ -21,6 +21,16 @@ export async function serveRegisterApi({req,res,url,origin,operations,membership
     const member=memberships.find(m=>m.institution_id===scope[0]&&m.campus_id===scope[1]);
     if(!member)throw failure('Sign in with an active membership for this campus.',403);
     const args=[scope,member.account_id];
+    if(url.pathname==='/api/attendance'){
+      const id=url.searchParams.get('session')??'';
+      if(!/^[A-Za-z0-9-]{1,100}$/.test(id))throw failure('Choose a valid attendance session.',400);
+      if(req.method==='GET')return send(200,await operations.attendance(...args,id));
+      if(req.method!=='PUT')throw failure('Method unavailable.',405);
+      if(req.headers.origin!==origin.origin)throw failure('Origin mismatch.',403);
+      const input=await jsonBody(req);
+      if(!input||typeof input!=='object')throw failure('Attendance details required.',400);
+      return send(200,await operations.command(...args,'09',{...input,id,action:'markRoster'}));
+    }
     if(req.method==='GET'&&url.pathname==='/api/office/register')return send(200,await operations.view(...args));
     const match=/^\/api\/office\/register\/(0[1-9]|1[0-9]|2[0-3])(?:\/history\/([a-zA-Z0-9-]+))?$/.exec(url.pathname);
     if(!match)throw failure('Route not found.',404);

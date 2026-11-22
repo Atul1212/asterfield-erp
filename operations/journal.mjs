@@ -4,10 +4,13 @@ export function demoJournal(state){
   const rows=[];
   const add=(source,description,lines)=>rows.push({source,description,lines});
   const line=(account,debit,credit)=>({account,debit,credit});
-  const grants=state.documents['12'].filter(d=>d.status==='Granted');
+  const imported=new Set(fees.filter(fee=>fee.invoiceLines?.length).map(fee=>fee.id));
+  const grants=state.documents['12'].filter(d=>d.status==='Granted'&&!imported.has(d.recordId));
   for(const fee of fees){
-    const gross=fee.amountInPaise+grants.filter(d=>d.recordId===fee.id).reduce((n,d)=>n+d.amountInPaise,0);
+    const gross=fee.grossInPaise??fee.amountInPaise+grants.filter(d=>d.recordId===fee.id).reduce((n,d)=>n+d.amountInPaise,0);
     add(fee.id,fee.title,[line('Student receivable',gross,0),line('Fee income',0,gross)]);
+    for(const credit of fee.invoiceLines?.filter(l=>l.kind==='credit')??[])
+      add(credit.id,credit.label,[line('Scholarship expense',credit.amountInPaise,0),line('Student receivable',0,credit.amountInPaise)]);
   }
   for(const r of receipts.filter(r=>r.status==='Posted')){
     add(r.id,r.title,[line('Collections clearing',r.amountInPaise,0),line('Student receivable',0,r.amountInPaise)]);

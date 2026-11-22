@@ -10,6 +10,8 @@ const call=(suffix='',options={})=>api(endpoint+suffix+(hosted?'?'+query:''),opt
 const modules=document.querySelector('#modules'),desk=document.querySelector('#desk'),message=document.querySelector('#status');
 let state, index, selected, focus;
 const writable=()=>!state.permissions||state.permissions.write.includes(selected);
+const recordWritable=()=>writable()&&!(state.normalizedRegister&&['04','05','12','13'].includes(selected))
+  &&!(state.normalizedAcademics&&['06','07','08','09'].includes(selected));
 const opt=(value,label,current)=>'<option value="'+esc(value)+'" '+(current===value?'selected':'')+'>'+esc(label)+'</option>';
 const choices=(list,current)=>list.map(v=>opt(v,v,current)).join('');
 const recordLink=r=>'<a href="#'+index.get(r.id).module+'/'+encodeURIComponent(r.id)+'">'+esc(r.title)+'</a>';
@@ -57,7 +59,7 @@ function profile(row){
   if(localLedger){
     const student=selected==='05'?row.id:selected==='12'?row.links[0]:index.get(row.links[0])?.r.links[0];
     html+='<a href="/portal#student-'+esc(student)+'">Open student and fee editor</a>';
-  }else if(writable()&&!['12','13'].includes(selected))html+='<details><summary>Edit record</summary>'+recordForm(row)+'</details>';
+  }else if((recordWritable()||writable()&&(state.normalizedRegister&&selected==='05'||state.normalizedAcademics&&['06','07','08','09'].includes(selected)))&&!['12','13'].includes(selected))html+='<details><summary>Edit record</summary>'+recordForm(row)+'</details>';
   return html+'<p><button data-history="'+esc(row.id)+'">View change history</button></p><output></output>';
 }
 function queue(){
@@ -80,7 +82,7 @@ function render(){
   modules.value=selected;
   const rows=state.snapshot.modules[selected].records;
   const localLedger=state.local&&['05','12','13'].includes(selected);
-  const add=!writable()?'':localLedger?'<a href="/portal#students">Open student and fee editor</a>':'<details><summary>Add '+esc(registers[selected].label.toLowerCase())+'</summary>'+recordForm()+'</details>';
+  const add=!recordWritable()?'':localLedger?'<a href="/portal#students">Open student and fee editor</a>':'<details><summary>Add '+esc(registers[selected].label.toLowerCase())+'</summary>'+recordForm()+'</details>';
   desk.innerHTML='<h2>'+esc(state.modules.find(m=>m.id===selected).title)+'</h2>'+add+financeBook()+paperwork()+queue()+'<h3>Register · '+rows.length+'</h3>'+rows.map(r=>'<details data-row="'+esc(r.id)+'" '+(focus===r.id?'open':'')+'><summary>'+esc(r.title)+' · '+esc(r.status)+'</summary>'+(focus===r.id?profile(r):'')+'</details>').join('');
   if(!writable())desk.querySelectorAll('form').forEach(form=>form.remove());
 }

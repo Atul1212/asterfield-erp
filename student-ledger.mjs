@@ -1,5 +1,7 @@
 import {randomBytes} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import {schoolRecords,schoolYear} from './school-records.mjs';
+import {schoolAcademics} from './school-academics.mjs';
 
 const fixture=JSON.parse(readFileSync(new URL('./fixtures/campus-demo.json',import.meta.url),'utf8'));
 const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
@@ -65,6 +67,19 @@ export function createStudentLedger(db){
       db.prepare('INSERT OR IGNORE INTO fee_payment(id,invoice_id,amount_paise,method,reference,paid_on) VALUES (?,?,?,?,?,?)')
         .run(receipt.id,receipt.links[0],receipt.amountInPaise,'Not recorded','demo-'+receipt.id,receipt.date);
   });
+  const school=schoolRecords(db);
+  const academics=schoolAcademics(db,school);
+  db.exec('CREATE TABLE IF NOT EXISTS school_seed (key TEXT PRIMARY KEY)');
+  transaction(db,()=>{
+    if(!db.prepare("INSERT OR IGNORE INTO school_seed VALUES ('example-class-roster-v1')").run().changes)return;
+    const year=schoolYear();
+    const section=school.sections().find(s=>s.year===year&&s.campus==='Main campus'&&s.grade==='8'&&s.section==='A');
+    for(const [index,row] of fixture.modules['05'].records.filter(r=>r.status==='Enrolled').slice(0,4).entries()){
+      const saved=db.prepare('SELECT email,campus FROM student_record WHERE id=?').get(row.id);
+      if(saved?.email===row.email&&saved.campus==='Main campus')
+        school.assign(row.id,{schoolSection:section.id,rollNumber:index+1},saved.campus);
+    }
+  });
   const student=id=>db.prepare('SELECT * FROM student_record WHERE id=?').get(id);
   const invoice=id=>db.prepare('SELECT * FROM fee_invoice WHERE id=?').get(id);
   const charges=id=>db.prepare('SELECT * FROM fee_charge WHERE invoice_id=? ORDER BY created,id').all(id);
@@ -79,7 +94,9 @@ export function createStudentLedger(db){
     const profile=student(id);
     if(!profile)fail(404,'Student not found.');
     const invoices=db.prepare('SELECT * FROM fee_invoice WHERE student_id=? ORDER BY due_on,id').all(id).map(invoiceDetail);
-    return {profile,invoices,totals:invoices.reduce((a,r)=>({charged:a.charged+r.charged,paid:a.paid+r.paid,balance:a.balance+r.balance}),{charged:0,paid:0,balance:0}),
+    return {profile,invoices,sections:school.sections(),enrolments:school.enrolments(id),attendance:school.attendance(id),
+      academics:academics.student(id),admissionReference:school.admissionReference(id),
+      totals:invoices.reduce((a,r)=>({charged:a.charged+r.charged,paid:a.paid+r.paid,balance:a.balance+r.balance}),{charged:0,paid:0,balance:0}),
       history:db.prepare('SELECT * FROM student_change WHERE student_id=? ORDER BY id DESC').all(id)};
   }
   function snapshot(){
@@ -112,9 +129,13 @@ export function createStudentLedger(db){
       const values=[name,email,mobile,status,campus,department,programme,body.admissionDate||null,guardianName,guardianMobile];
       if(previous)db.prepare('UPDATE student_record SET name=?,email=?,mobile=?,status=?,campus=?,department=?,programme=?,admission_date=?,guardian_name=?,guardian_mobile=?,revision=revision+1,updated=CURRENT_TIMESTAMP WHERE id=?').run(...values,id);
       else db.prepare('INSERT INTO student_record(id,name,email,mobile,status,campus,department,programme,admission_date,guardian_name,guardian_mobile) VALUES (?,?,?,?,?,?,?,?,?,?,?)').run(id,...values);
+      if(!body.schoolSection&&previous&&previous.campus.toLowerCase()!==campus.toLowerCase()&&school.enrolments(id).length)
+        fail(409,'Choose a section at the new campus.');
+      school.assign(id,body,campus);
+      if(!previous&&body.admissionReference)school.linkAdmission(body.admissionReference,id);
       const current=student(id);
       db.prepare('INSERT INTO student_change(student_id,actor_id,before_json,after_json) VALUES (?,?,?,?)')
-        .run(id,actor,previous?JSON.stringify(previous):null,JSON.stringify(current));
+        .run(id,actor,previous?JSON.stringify(previous):null,JSON.stringify({...current,enrolments:school.enrolments(id)}));
       return {id,revision:current.revision};
     });
   }
@@ -156,6 +177,7 @@ export function createStudentLedger(db){
       return {id};
     });
   }
-  return {list:()=>db.prepare('SELECT id,name,status,campus,department,programme FROM student_record ORDER BY name').all(),
+  return {school,academics,list:()=>db.prepare('SELECT id,name,status,campus,department,programme FROM student_record ORDER BY name').all()
+    .map(row=>({...row,enrolment:school.enrolments(row.id)[0]??null})),
     detail,snapshot,saveStudent,createInvoice,addCharge,postPayment};
 }

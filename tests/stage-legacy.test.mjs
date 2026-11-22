@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {PGlite} from '@electric-sql/pglite';
+import {createLocalAccess} from '../local-access.mjs';
+import {createDatabase} from '../db.mjs';
+import {legacyInventory,stageLegacy} from '../src/db/stage-legacy.mjs';
+import {migrate} from '../src/db/migrate.mjs';
+
+test('frozen legacy snapshot stages once and preserves ledger totals without password hashes',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'asterfield-staging-'));
+  const pg=new PGlite();
+  t.after(async()=>{await pg.close();await rm(dir,{recursive:true,force:true})});
+  const access=join(dir,'access.sqlite'),college=join(dir,'college.sqlite');
+  createLocalAccess(access,'Synthetic-only password 42').close();
+  createDatabase(college).close();
+  const inventory=legacyInventory(access,college);
+  assert.equal(inventory.summary.finance.remaining,3100000);
+  assert.equal(inventory.tables.users[0].row.password,undefined);
+  const adapter={query:(sql,args)=>args||/^SELECT (?!pg_advisory)/.test(sql)?pg.query(sql,args):pg.exec(sql)};
+  await migrate(adapter);
+  const {rows:[inst]}=await pg.query("INSERT INTO erp_identity.institution(name) VALUES ('Fixture') RETURNING id");
+  const {rows:[campus]}=await pg.query("INSERT INTO erp_identity.campus(institution_id,name) VALUES ($1,'Fixture') RETURNING id",[inst.id]);
+  assert.equal((await stageLegacy(adapter,campus.id,inventory)).staged,true);
+  assert.equal((await stageLegacy(adapter,campus.id,inventory)).staged,false);
+  const {rows:[{count}]}=await pg.query('SELECT count(*)::int AS count FROM erp_cutover.source_row');
+  assert.equal(count,Object.values(inventory.summary.counts).reduce((a,b)=>a+b,0));
+});

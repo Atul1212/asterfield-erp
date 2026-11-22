@@ -64,7 +64,7 @@ export function createApp(filename,{accessFile,bootstrapPassword}={}) {
       };
       if (pathname.startsWith('/api/')) {
         if (!['GET','HEAD'].includes(method) && req.headers.origin && req.headers.origin!==base.origin) return send(403,{error:'Cross-origin request denied.'});
-        if (pathname.startsWith('/api/access/')&&access) return await access.handle(req,pathname,send,input,access.principal(req));
+        if (pathname.startsWith('/api/access/')&&access) return await access.handle(req,pathname,send,input,access.principal(req),db.enquiry);
         if(pathname==='/api/content'&&method==='GET')
           return send(200,access?access.publishedContent():{programs,events:websiteEvents});
         if (pathname==='/api/session'&&access) return send(404,{error:'Use the local identity portal.'});

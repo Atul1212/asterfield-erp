@@ -5,6 +5,7 @@ import {randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {programs as seedPrograms,events as seedEvents} from './public/catalog.mjs';
 import {createStudentLedger} from './student-ledger.mjs';
+import {schoolPrograms} from './public/school-catalog.mjs';
 
 const moduleCatalog=JSON.parse(readFileSync(new URL('./docs/module-catalog.json',import.meta.url),'utf8'));
 const seriesDefaults=[['admin','Administration','AD'],['student','Student','STU'],['faculty','Faculty','FACT'],['staff','General staff','EMP']];
@@ -14,8 +15,8 @@ export const capabilities={
   ...Object.fromEntries(moduleCatalog.flatMap(m=>['read','write'].map(mode=>['office.'+m.id+'.'+mode,(mode==='read'?'View ':'Manage ')+m.title+' demo register']))),
   'admissions.read':'View admissions enquiries and history',
   'admissions.review':'Update enquiry status',
-  'attendance.read':'View the sample class attendance',
-  'attendance.write':'Save attendance for the sample roster',
+  'attendance.read':'View school class attendance',
+  'attendance.write':'Save attendance for school class sections',
   'content.read':'View website content drafts and review queue',
   'content.edit':'Create and edit website content drafts',
   'content.review':'Review submitted website content',
@@ -97,7 +98,7 @@ export function createLocalAccess(filename, bootstrapPassword){
     }else if(admin.username==='superadmin'){
       db.prepare('UPDATE users SET username=? WHERE id=?').run(allocate('admin'),admin.id);
     }
-    for(const p of seedPrograms)db.prepare("INSERT OR IGNORE INTO website_content(id,kind,status,draft_json,published_json) VALUES(?,'program','Published',?,?)")
+    for(const p of [...seedPrograms,...schoolPrograms])db.prepare("INSERT OR IGNORE INTO website_content(id,kind,status,draft_json,published_json) VALUES(?,'program','Published',?,?)")
       .run(p.id,JSON.stringify(p),JSON.stringify(p));
     for(const [i,e] of seedEvents.entries())db.prepare("INSERT OR IGNORE INTO website_content(id,kind,status,draft_json,published_json) VALUES(?,'event','Published',?,?)")
       .run('event-'+(i+1),JSON.stringify(e),JSON.stringify(e));
@@ -156,7 +157,7 @@ export function createLocalAccess(filename, bootstrapPassword){
     return Number(db.prepare('INSERT INTO users(username,password,status,must_change,temp_until) VALUES(?,?,?,?,?)')
       .run(name,hash(password),status,temporary?1:0,temporary?Date.now()+86400*SECOND:null).lastInsertRowid);
   }
-  async function handle(req,pathname,send,input,me){
+  async function handle(req,pathname,send,input,me,enquiryById){
     const method=req.method;
     const route=pathname.slice('/api/access/'.length);
     if(method==='GET'&&route==='me')return send(200,{user:sessionPayload(me),capabilities});
@@ -212,7 +213,18 @@ export function createLocalAccess(filename, bootstrapPassword){
     }
     if(method==='GET'&&route==='students'){
       needAdmin(me);
-      return send(200,{students:studentLedger.list()});
+      return send(200,{students:studentLedger.list(),sections:studentLedger.school.sections()});
+    }
+    if(method==='GET'&&route==='school-attendance'){
+      if(!can(me,'attendance.read'))fail(403,'Attendance read permission required.');
+      const params=new URL(req.url,'http://localhost').searchParams;
+      const id=params.get('section');
+      return send(200,{sections:studentLedger.school.sections(),records:id?studentLedger.school.roster(Number(id),params.get('date')):[]});
+    }
+    if(method==='GET'&&route==='school-academics'){
+      needAdmin(me);
+      const id=Number(new URL(req.url,'http://localhost').searchParams.get('section'));
+      return send(200,studentLedger.academics.read(id));
     }
     if(method==='GET'&&/^student\/[A-Za-z0-9-]+$/.test(route)){
       needAdmin(me);
@@ -228,8 +240,32 @@ export function createLocalAccess(filename, bootstrapPassword){
     if(method!=='POST')return send(404,{error:'Access route not found.'});
     const body=await input(req);
     me=principal(req);
+    if(route==='school-section'){
+      needAdmin(me);
+      studentLedger.school.addSection(body);
+      return send(201,{saved:true});
+    }
+    if(route==='school-academics'){
+      needAdmin(me);
+      studentLedger.academics.save(body,me.id);
+      return send(200,{saved:true});
+    }
+    if(route==='school-attendance'){
+      if(!can(me,'attendance.write'))fail(403,'Attendance write permission required.');
+      studentLedger.school.saveAttendance(body,me.id);
+      return send(200,{saved:true});
+    }
     if(['student','invoice','charge','payment'].includes(route)){
       needAdmin(me);
+      if(route==='student'&&body.admissionReference){
+        const enquiry=typeof body.admissionReference==='string'?enquiryById?.(body.admissionReference):null;
+        const section=studentLedger.school.sectionById(Number(body.schoolSection));
+        if(body.id||body.status!=='Enrolled'||!enquiry||enquiry.status!=='Contacted'||!section||
+          enquiry.program_id!=='school-'+section.grade.toLowerCase())
+          fail(400,'Use a contacted school enquiry for the same class and select Enrolled.');
+        if(enquiry.email.toLowerCase()!==String(body.email).trim().toLowerCase())
+          fail(400,'Use the email from the admissions enquiry.');
+      }
       const result=route==='student'?studentLedger.saveStudent(body,me.id):
         route==='invoice'?studentLedger.createInvoice(body):
         route==='charge'?studentLedger.addCharge(body):studentLedger.postPayment(body);

@@ -58,6 +58,7 @@ export function createDatabase(filename) {
   return {
     close:()=>db.close(),
     list:()=>db.prepare('SELECT * FROM enquiry ORDER BY created_at DESC').all(),
+    enquiry:id=>db.prepare('SELECT * FROM enquiry WHERE id=?').get(id),
     history:id=>db.prepare('SELECT from_status,to_status,at,actor,note FROM enquiry_history WHERE enquiry_id=? ORDER BY seq').all(id),
     create(input) {
       const payloadHash=createHash('sha256').update(JSON.stringify([input.name,input.email,input.programId,input.message])).digest('hex');

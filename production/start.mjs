@@ -1,11 +1,13 @@
 import {readFile} from 'node:fs/promises';
 import pg from 'pg';
+import {checkMigrations} from '../src/db/migrate.mjs';
 import * as client from 'openid-client';
 import {missingProductionSettings, readConfig, readListenerConfig} from './config.mjs';
 import {pgOperations} from '../operations/postgres.mjs';
 import {setupServer} from './setup.mjs';
 import {identityStore} from './identity.mjs';
 import {productionServer} from './http.mjs';
+import {schoolStore} from './school-store.mjs';
 
 const missing = missingProductionSettings(process.env);
 if (process.env.RENDER === 'true' && missing.length) {
@@ -39,7 +41,14 @@ async function startProduction() {
       return tokens.claims();
     }
   };
-  const app=productionServer({origin:config.origin,store:identityStore(pool),operations:process.env.ERP_DEMO_WORKSPACES==='true'?pgOperations(pool):null,oidc,ready});
+  const normalized=process.env.ERP_NORMALIZED_REGISTER==='true';
+  const school=process.env.ERP_SCHOOL_WORKSPACES==='true'?schoolStore(pool):null;
+  if(normalized||school)await checkMigrations(pool);
+  const publicSchoolCampus=school?process.env.ERP_PUBLIC_SCHOOL_CAMPUS?.trim():undefined;
+  if(publicSchoolCampus&&(!/^[a-f0-9-]{36}$/i.test(publicSchoolCampus)||!await school.workspace(publicSchoolCampus)))
+    throw Error('ERP_PUBLIC_SCHOOL_CAMPUS must identify an existing school campus.');
+  const operations=process.env.ERP_DEMO_WORKSPACES==='true'?pgOperations(pool,{normalized}):null;
+  const app=productionServer({origin:config.origin,store:identityStore(pool),operations,school,publicSchoolCampus,oidc,ready,schemaReady:()=>checkMigrations(pool)});
   app.listen(config.port,config.bindHost,()=>console.log(`Production identity listening on ${config.bindHost}:${config.port}`));
   for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>app.close(async()=>{await pool.end();}));
 }

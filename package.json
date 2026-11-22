@@ -10,7 +10,8 @@
     "dev": "node --disable-warning=ExperimentalWarning server.mjs",
     "dev:access": "node --disable-warning=ExperimentalWarning server.mjs --local-access",
     "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.mjs",
-    "start": "node production/start.mjs"
+    "start": "node production/start.mjs",
+    "migrate": "node src/db/migrate.mjs"
   },
   "dependencies": {
     "openid-client": "6.9.1",

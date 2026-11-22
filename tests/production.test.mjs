@@ -20,7 +20,7 @@ test('setup listener answers probes but keeps production data and login unavaila
   }
   const home=await (await fetch(base)).text();
   assert.match(home,/data-hosted-public/);
-  assert.match(home,/Asterfield College/);
+  assert.match(home,/Asterfield School/);
   assert.equal((await fetch(base+'/api/enquiries',{method:'POST'})).status,503);
 });
 

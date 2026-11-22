@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: asterfield
+      POSTGRES_DB: asterfield
+      POSTGRES_PASSWORD: ${ASTERFIELD_DB_PASSWORD:?Set ASTERFIELD_DB_PASSWORD for the local database}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - erp-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "asterfield", "-d", "asterfield"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+volumes:
+  erp-postgres:
