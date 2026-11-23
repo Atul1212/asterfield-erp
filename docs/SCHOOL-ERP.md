@@ -12,7 +12,32 @@ The local school workspace covers Playgroup, Nursery, LKG, UKG and Classes 1–1
 
 Use the local SQLite portal. The four named starter students placed in Class 8 A are synthetic examples. Unplaced legacy profiles retain their existing record and fees. The old college snapshot remains accessible under Legacy demo charts while the school desks are rolled out.
 
+## Unified local portal
+
+With the loopback PostgreSQL `asterfield_school_demo` database running, set `DATABASE_URL` for that database and run `npm run dev:school`. Open `http://127.0.0.1:4181/portal`. Set `ASTERFIELD_DEMO_PASSWORDS` to the existing demo account password map to retain those passwords between starts. Both the original local login and school demo accounts use the themed sign-in and the local OTP `112233`.
+
+Use **School workspace** for PostgreSQL admissions, classes, student and staff records, and department module controls. The Super Admin also retains the existing SQLite offices. The two local datasets are stored separately. Public school enquiries submitted to the unified preview go to PostgreSQL. The hosted portal uses the institutional sign-in flow below.
+
+## School operations
+
+- Admissions, student records, classes, attendance, fees, library, transport and reports use the School workspace on the unified portal. Older module URLs for those desks open the PostgreSQL views. To inspect an archived register, use a URL such as `/portal#legacy/module-04` with the local Super Admin. Other SQLite registers retain their existing datasets.
+- From a student's **Class history and timetable**, approve a same-year section transfer or next-year promotion with an effective date and reason. The student's ID stays the same. Attendance for a past date uses the roster that was in effect then. Saved attendance and marks remain linked to their original section. A transfer cannot move back across already recorded attendance.
+- **Library loans** and **Transport assignments** open the same PostgreSQL student profile. Barcode uniqueness applies to open loans. A student can have one active transport assignment. Returning a book or ending an assignment retains its history. **School reports** shows current enrolment and open services.
+- Student and faculty files accept PDFs up to 2 MB. The campus registrar needs both Documents and the matching records permission. Downloads are served as private attachments. Existing checklist references remain separate from file uploads.
+- Accounts can match a non-cash receipt to a statement entry using its recorded reference and exact amount. They can also record a confirmed refund against a receipt, up to its remaining refundable balance. A refund reduces the net payment and increases the invoice balance. A provider integration, settlement feed and execution of money transfers require the school's merchant service.
+
+## Production rollout
+
+1. Confirm the target Render branch, institution/campus and the registrar's institutional sign-in. Keep the runtime database role separate from the schema owner.
+2. Back up the target database and restore the backup into a scratch database. Reconcile enrolments, open assignments, document counts and paise balances. Retain the existing service commit and the database backup for rollback. Keep real records out of Git.
+3. Run a dry-run import on the scratch database following the cutover procedure below. School admissions staff must approve the mapping and review unmatched legacy data. Confirm the attendance history with teachers and fee balances with Accounts.
+4. Apply versioned migrations and runtime grants to the approved target before enabling `ERP_SCHOOL_WORKSPACES`. Confirm `/readyz`, then verify the deployed portal with actual registrar, teacher, parent and Accounts identities. Verify backup access and school acceptance before opening public admissions.
+
 ## Hosted school cutover
+
+The PostgreSQL student admission file stores personal, guardian, emergency, previous-school, transport, support and document checklist fields. Admin can complete missing fields on imported profiles. Guardians see their child's normal academic and fee profile. The administrative admission file is restricted to the registrar.
+
+The faculty directory supports joining records with an employee code, work contacts, department, employment and joining dates, qualifications, experience, emergency contacts and document statuses. Link an active faculty login to show that teacher's assigned sections and enable self-view. A teacher sees their own profile. Internal notes and verification fields remain with administration. The checklist records statuses and references. File uploads and payroll credentials have no fields in this screen.
 
 The hosted school workspace uses PostgreSQL 16 and the institutional OIDC session. Follow [production identity setup](PRODUCTION.md) to provision institution, campus, and the initial registrar. Teacher accounts use the `faculty` campus role and parents use the `parent` role. Baseline `accounts` membership can record invoices, charges and receipts. An active campus membership alone does not provide a teacher's class or a parent's child records.
 

@@ -57,6 +57,8 @@ export async function importSchool(db,batchId,registrar,{apply=false}={}){
         counts[source]++;
       }
     }
+    await db.query(`UPDATE erp_school.enquiry e SET status='Admitted' WHERE e.campus_id=$1
+      AND EXISTS(SELECT 1 FROM erp_school.student s WHERE s.campus_id=e.campus_id AND s.admission_reference=e.id)`,[scope]);
     const {rows:[totals]}=await db.query(`SELECT
       COALESCE((SELECT SUM(amount_paise) FROM erp_school.invoice_line WHERE campus_id=$1 AND kind='charge'),0) AS charges,
       COALESCE((SELECT SUM(amount_paise) FROM erp_school.invoice_line WHERE campus_id=$1 AND kind='credit'),0) AS credits,

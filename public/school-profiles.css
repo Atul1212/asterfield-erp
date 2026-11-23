@@ -1,0 +1,6 @@
+.register-main .profile-group { grid-column: 1 / -1; }
+.register-main .profile-fields { display:grid; gap:.8rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr)); margin-top:1rem; }
+.register-main dl { display:grid; grid-template-columns:minmax(110px,1fr) minmax(0,1.35fr); gap:.55rem 1rem; }
+.register-main dt { font-weight:600; }
+.register-main dd { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+@media (max-width:480px){ .register-main dl {grid-template-columns:1fr;gap:.25rem;} .register-main dd{margin-bottom:.65rem;} }

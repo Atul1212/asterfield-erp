@@ -1,12 +1,12 @@
 import {schoolError} from './school-store.mjs';
 
-async function body(req){
+async function body(req,limit=65536){
   if(req.headers['content-type']?.split(';')[0]!=='application/json')throw schoolError(415,'JSON required.');
   let size=0;
   const chunks=[];
   for await(const chunk of req){
     size+=chunk.length;
-    if(size>65536)throw schoolError(413,'Request too large.');
+    if(size>limit){req.resume();throw schoolError(413,'Request too large.');}
     chunks.push(chunk);
   }
   try{
@@ -36,6 +36,25 @@ export async function serveSchoolApi({req,res,url,origin,school,memberships,publ
     const context={campus,actor:matches[0].account_id,roles:matches.map(m=>m.role)};
     if(!await school.workspace(campus))throw schoolError(404,'School workspace is unavailable for this campus.');
     if(req.method==='GET'&&url.pathname==='/api/school/workspace')return send(200,await school.directory(context));
+    if(req.method==='GET'&&url.pathname==='/api/school/reports')return send(200,await school.report(context));
+    const document=/^\/api\/school\/documents\/([a-zA-Z0-9-]{1,100})$/.exec(url.pathname);
+    if(req.method==='GET'&&document){
+      const bytes=await school.document(context,document[1]);
+      res.writeHead(200,{'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="school-document.pdf"',
+        'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+      return res.end(bytes);
+    }
+    if(req.method==='POST'&&url.pathname==='/api/school/documents'){
+      if(req.headers.origin!==origin.origin)throw schoolError(403,'Origin mismatch.');
+      if(!context.roles.includes('registrar'))throw schoolError(403,'Document access denied.');
+      const upload=await body(req,2800000);
+      if(!['document-student','document-faculty'].includes(upload.action))throw schoolError(400,'Choose a document owner.');
+      return send(201,await school.command(context,upload));
+    }
+    if(req.method==='GET'&&url.pathname==='/api/school/module-controls')return send(200,await school.moduleAdmin(context));
+    if(req.method==='GET'&&url.pathname==='/api/school/faculty')return send(200,await school.facultyDirectory(context));
+    const faculty=/^\/api\/school\/faculty\/([a-zA-Z0-9-]{1,100})$/.exec(url.pathname);
+    if(req.method==='GET'&&faculty)return send(200,await school.facultyProfile(context,faculty[1]));
     const resource=/^\/api\/school\/(classes|students)\/([a-zA-Z0-9-]{1,100})$/.exec(url.pathname);
     if(req.method==='GET'&&resource){
       const [,kind,id]=resource;

@@ -14,6 +14,8 @@ const assets = new Map([
   ['/school-catalog.mjs','school-catalog.mjs','text/javascript; charset=utf-8'],
   ['/school.html','school.html','text/html; charset=utf-8'],
   ['/hosted-school.mjs','hosted-school.mjs','text/javascript; charset=utf-8'],
+  ['/school-profile-fields.mjs','school-profile-fields.mjs','text/javascript; charset=utf-8'],
+  ['/school-profiles.css','school-profiles.css','text/css; charset=utf-8'],
   ['/catalog.mjs','catalog.mjs','text/javascript; charset=utf-8'],
   ['/crest.svg','crest.svg','image/svg+xml'],
   ['/images/campus.webp','images/campus.webp','image/webp']

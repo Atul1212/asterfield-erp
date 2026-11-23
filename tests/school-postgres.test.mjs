@@ -72,7 +72,8 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
         Cookie:role?'__Host-erp-session='+principals[role].session:''}};
     request(options,res=>{
       let text='';res.setEncoding('utf8');res.on('data',part=>{text+=part});
-      res.on('end',()=>resolve({status:res.statusCode,data:JSON.parse(text)}));
+      res.on('end',()=>resolve({status:res.statusCode,
+        data:res.headers['content-type']==='application/pdf'?text:JSON.parse(text),headers:res.headers}));
     }).on('error',reject).end(body?JSON.stringify(body):undefined);
   });
   const post=(role,data)=>call('commands',role,{requestId:crypto.randomUUID(),...data});
@@ -97,15 +98,49 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
   assert.equal((await post('faculty',{...attendance,sectionId:b.id})).status,404);
   assert.equal((await post('faculty',{...attendance,records:[{id:'another-student',mark:'Present'},...attendance.records.slice(1)]})).status,400);
   assert.equal((await post('faculty',attendance)).status,200);
+  assert.equal((await call('module-controls','faculty')).status,403);
+  const controls=await call('module-controls','registrar');
+  assert.equal(controls.status,200);
+  assert.ok(controls.data.departments.some(d=>d.id==='faculty'));
+  assert.equal((await post('registrar',{action:'module-toggle',departmentId:'faculty',module:'fees',enabled:true})).status,400);
+  const toggle=(departmentId,module,enabled)=>post('registrar',{action:'module-toggle',departmentId,module,enabled});
+  assert.equal((await toggle('faculty','attendance',false)).status,200);
+  assert.equal((await call('classes/'+a.id+'?date='+date,'faculty')).status,403);
+  assert.equal((await post('faculty',attendance)).status,403);
+  assert.equal((await call('classes/'+a.id,'faculty')).data.canTakeAttendance,false);
+  assert.equal((await toggle('faculty','attendance',true)).status,200);
+  assert.equal((await post('faculty',attendance)).status,200);
+  const custom=await post('registrar',{action:'department',name:'Middle School',role:'faculty'});
+  assert.equal(custom.status,200);
+  assert.equal((await toggle(custom.data.id,'assessments',false)).status,200);
+  assert.equal((await post('registrar',{action:'department-member',departmentId:custom.data.id,accountId:principals.parent.id})).status,400);
+  assert.equal((await post('registrar',{action:'department-member',departmentId:custom.data.id,accountId:principals.faculty.id})).status,200);
+  assert.equal((await call('classes/'+a.id,'faculty')).data.canAssess,false);
+  assert.equal((await call('classes/'+b.id,'faculty')).status,404);
+  assert.equal((await toggle(custom.data.id,'assessments',true)).status,200);
   const subject=(await post('registrar',{action:'subject',sectionId:a.id,code:'MATH',title:'Mathematics'})).data.id;
+  const period={action:'period',sectionId:a.id,subjectId:subject,day:1,starts:'09:00',ends:'09:45',teacher:'Test Teacher',room:'Room 8A'};
+  assert.equal((await post('registrar',period)).status,200);
+  assert.equal((await post('registrar',period)).status,409);
   const assessment=(await post('faculty',{action:'assessment',sectionId:a.id,subjectId:subject,term:'Term 1',title:'Quiz',maximum:20})).data.id;
   assert.equal((await post('faculty',{action:'marks',sectionId:a.id,assessmentId:assessment,studentId:'AST-24041',score:18})).status,200);
   const child=await call('students/AST-24041','parent');
   assert.equal(child.status,200);
   assert.equal(child.data.attendance[0].mark,'Present');
   assert.equal(child.data.marks[0].score,18);
+  assert.equal(child.data.marks[0].year,a.year);
+  assert.equal(child.data.periods[0].subject,'Mathematics');
   assert.equal(child.data.student.guardian_mobile,null);
   assert.ok(child.data.invoices.length);
+  assert.equal((await toggle('parent','fees',false)).status,200);
+  assert.deepEqual((await call('students/AST-24041','parent')).data.invoices,[]);
+  assert.equal((await toggle('parent','fees',true)).status,200);
+  assert.ok((await call('students/AST-24041','parent')).data.invoices.length);
+  const accountsProfile=(await call('students/AST-24041','accounts')).data;
+  assert.equal(accountsProfile.canViewAcademics,false);
+  assert.deepEqual(accountsProfile.marks,[]);
+  assert.deepEqual(accountsProfile.attendance,[]);
+  assert.ok(accountsProfile.invoices.length);
   assert.equal((await post('parent',{action:'attendance',...attendance})).status,403);
   assert.equal((await call('commands','registrar',{action:'section'},campus,'https://other.test')).status,403);
 
@@ -118,8 +153,102 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
   assert.equal((await post('registrar',{action:'review',id:enquire.data.id,status:'Contacted'})).status,200);
   const pgSection=all.sections.find(r=>r.grade==='PG'&&r.code==='A');
   const enrol=await post('registrar',{action:'student',enquiryId:enquire.data.id,sectionId:pgSection.id,roll:1,
-    name:'School Applicant',email:'example@fixture.test',mobile:'+919000001234',guardianName:'Demo Guardian',guardianMobile:'+919000001234',admissionDate:date});
+    name:'School Applicant',email:'example@fixture.test',mobile:'+919000001234',guardianName:'Demo Guardian',guardianMobile:'+919000001234',admissionDate:date,
+    details:{dateOfBirth:'2021-01-20',guardianRelationship:'Parent',homeAddress:'Synthetic address',pinCode:'411001',birthProof:'Verified'}});
   assert.equal(enrol.status,200,JSON.stringify(enrol.data));
+  const admission=(await call('students/'+enrol.data.id,'registrar')).data.student;
+  assert.equal(admission.admission_details.birthProof,'Verified');
+  assert.equal(admission.admission_details.pinCode,'411001');
+  const applicant=(await call('workspace','registrar')).data.enquiries.find(q=>q.id===enquire.data.id);
+  assert.equal(applicant.status,'Admitted');
+  assert.equal(applicant.student_id,enrol.data.id);
+  assert.equal((await post('registrar',{action:'review',id:enquire.data.id,status:'Closed'})).status,409);
+  const earlier=a.year.slice(0,4)+'-04-15';
+  assert.ok(!(await call('classes/'+pgSection.id+'?date='+earlier,'registrar')).data.roster.some(r=>r.id===enrol.data.id));
+  const futureStart=Number(a.year.slice(0,4))+1;
+  const futureYear=futureStart+'-'+String(futureStart+1).slice(-2);
+  const future=await post('registrar',{action:'section',year:futureYear,grade:'9',code:'A'});
+  assert.equal(future.status,200);
+  const schoolRecord=(await call('students/AST-24041','registrar')).data.student;
+  assert.equal((await post('registrar',{action:'promotion',studentId:schoolRecord.id,revision:schoolRecord.revision,
+    sectionId:future.data.id,roll:1,effectiveOn:futureStart+'-04-01',reason:'Approved annual promotion'})).status,200);
+  const promoted=(await call('students/AST-24041','parent')).data;
+  const syntheticPdf='%PDF-1.4\n%%EOF\n';
+  const uploaded=await call('documents','registrar',{action:'document-student',studentId:enrol.data.id,label:'Synthetic admission evidence',
+    content:Buffer.from(syntheticPdf).toString('base64'),requestId:crypto.randomUUID()});
+  assert.equal(uploaded.status,201,JSON.stringify(uploaded.data));
+  const download=await call('documents/'+uploaded.data.id,'registrar');
+  assert.equal(download.data,syntheticPdf);
+  assert.match(download.headers['content-disposition'],/^attachment/);
+  assert.equal((await call('documents/'+uploaded.data.id,'parent')).status,403);
+  assert.equal((await call('documents/'+uploaded.data.id,'registrar',undefined,otherCampus)).status,403);
+
+  const copy=await post('registrar',{action:'library-open',studentId:enrol.data.id,reference:'COPY-09',label:'Reading primer',
+    startedOn:date,dueOn:a.year.slice(0,4)+'-06-30'});
+  assert.equal(copy.status,200,JSON.stringify(copy.data));
+  assert.equal((await post('registrar',{action:'library-open',studentId:enrol.data.id,reference:'copy-09',label:'Duplicate',
+    startedOn:date,dueOn:date})).status,409);
+  const route=await post('registrar',{action:'transport-open',studentId:enrol.data.id,reference:'RT-2',label:'North stop',startedOn:date});
+  assert.equal(route.status,200);
+  assert.equal((await call('students/'+enrol.data.id,'registrar')).data.services.length,2);
+  assert.equal((await call('reports','registrar')).data.services.find(s=>s.service==='library').active,1);
+  assert.equal((await call('reports','parent')).status,403);
+  assert.equal((await post('registrar',{action:'library-close',studentId:enrol.data.id,id:copy.data.id,closedOn:date})).status,200);
+
+  const pgB=all.sections.find(s=>s.grade==='PG'&&s.code==='B'&&s.year===pgSection.year)??
+    (await post('registrar',{action:'section',grade:'PG',code:'B',year:pgSection.year})).data;
+  const admittedProfile=(await call('students/'+enrol.data.id,'registrar')).data.student;
+  const transferDay=a.year.slice(0,4)+'-06-20';
+  const transfer={action:'transfer',studentId:enrol.data.id,sectionId:pgB.id,roll:1,effectiveOn:transferDay,
+    revision:admittedProfile.revision,reason:'Approved section change'};
+  assert.equal((await post('faculty',transfer)).status,403);
+  assert.equal((await post('registrar',transfer)).status,200);
+  assert.ok((await call('classes/'+pgSection.id+'?date='+date,'registrar')).data.roster.some(r=>r.id===enrol.data.id));
+  assert.ok(!(await call('classes/'+pgSection.id+'?date='+transferDay,'registrar')).data.roster.some(r=>r.id===enrol.data.id));
+  assert.ok((await call('classes/'+pgB.id+'?date='+transferDay,'registrar')).data.roster.some(r=>r.id===enrol.data.id));
+  assert.equal((await call('students/'+enrol.data.id,'registrar')).data.enrolments[1].ends_before,transferDay);
+
+  const invoice=await post('accounts',{action:'invoice',studentId:enrol.data.id,title:'Fixture term fee',dueOn:date});
+  const invoiceId=invoice.data.id;
+  assert.equal((await post('accounts',{action:'charge',invoiceId,category:'Tuition',label:'Term fee',amountPaise:20000})).status,200);
+  const upi=await post('accounts',{action:'payment',invoiceId,method:'UPI',reference:'UPI-TEST-200',amountPaise:20000,paidOn:date});
+  assert.equal(upi.status,200);
+  const reconcile={action:'reconcile',invoiceId,paymentId:upi.data.id,reference:'BANK-TEST-200',paymentReference:'UPI-TEST-200',processedOn:date};
+  assert.equal((await post('accounts',{...reconcile,amountPaise:19999})).status,409);
+  assert.equal((await post('accounts',{...reconcile,amountPaise:20000})).status,200);
+  const refund={action:'refund',invoiceId,paymentId:upi.data.id,reference:'REFUND-TEST-25',amountPaise:2500,processedOn:date,reason:'Returned to payer'};
+  assert.equal((await post('accounts',refund)).status,200);
+  assert.equal((await post('accounts',{...refund,reference:'REFUND-INVALID',amountPaise:19000})).status,409);
+  assert.equal((await post('accounts',{action:'payment',invoiceId,method:'Cash',reference:'CASH-TEST-25',amountPaise:2500,paidOn:date})).status,200);
+  const refundLedger=(await call('students/'+enrol.data.id,'accounts')).data.invoices.find(i=>i.id===invoiceId);
+  assert.equal(refundLedger.payments.find(p=>p.id===upi.data.id).refunds[0].amount_paise,'2500');
+  assert.equal(promoted.enrolments[0].grade,'9');
+  assert.equal(promoted.currentPlacement.grade,'8');
+  assert.equal(promoted.periods[0].subject,'Mathematics');
+  assert.equal((await call('students/'+enrol.data.id,'accounts')).data.student.admission_details,null);
+  assert.equal((await call('students/AST-24041','parent')).data.student.admission_details,null);
+  const joining={action:'faculty-profile',employeeCode:'EMP-001',name:'Test Teacher',workEmail:'teacher@example.test',
+    mobile:'+919000001234',designation:'Class teacher',department:'Teaching',joinedOn:date,
+    employmentType:'Permanent',status:'Active',accountId:principals.faculty.id,
+    details:{highestQualification:'B.Ed.',emergencyMobile:'+919000001235',backgroundCheck:'Verified',joiningNotes:'Internal only'}};
+  assert.equal((await post('faculty',joining)).status,403);
+  assert.equal((await post('registrar',{...joining,details:{pinCode:'X'}})).status,400);
+  const employee=await post('registrar',joining);
+  assert.equal(employee.status,200,JSON.stringify(employee.data));
+  const other=await post('registrar',{...joining,name:'Other Staff',employeeCode:'EMP-002',accountId:''});
+  assert.equal(other.status,200);
+  const mine=await call('faculty/'+employee.data.id,'faculty');
+  assert.equal(mine.data.profile.details.highestQualification,'B.Ed.');
+  assert.equal(mine.data.profile.details.joiningNotes,undefined);
+  assert.equal(mine.data.classes[0].id,a.id);
+  assert.equal((await call('faculty/'+other.data.id,'faculty')).status,404);
+  assert.equal((await call('faculty','parent')).status,403);
+  const revised={...joining,id:employee.data.id,revision:mine.data.profile.revision,details:{experienceYears:'8'}};
+  assert.equal((await post('registrar',revised)).status,200);
+  assert.equal((await post('registrar',revised)).status,409);
+  const staffDetails=(await call('faculty/'+employee.data.id,'registrar')).data.profile.details;
+  assert.equal(staffDetails.highestQualification,'B.Ed.');
+  assert.equal(staffDetails.experienceYears,'8');
   const bill=await post('accounts',{action:'invoice',studentId:enrol.data.id,title:'Term 1 fees',dueOn:date});
   assert.equal(bill.status,200);
   assert.equal((await post('accounts',{action:'charge',invoiceId:bill.data.id,category:'Tuition',label:'Term tuition',amountPaise:100000})).status,200);
@@ -127,11 +256,28 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
   const paid=await post('accounts',payment);
   assert.equal(paid.status,200);
   assert.deepEqual((await post('accounts',payment)).data,paid.data);
+  assert.equal((await post('accounts',{...payment,requestId:crypto.randomUUID(),reference:crypto.randomUUID(),amountPaise:50001})).status,409);
   if(process.env.ASTERFIELD_BROWSER_MODULES){
     const {chromium}=createRequire(import.meta.url)(process.env.ASTERFIELD_BROWSER_MODULES+'/playwright');
     const browser=await chromium.launch({channel:'chrome',headless:true});
     try{
       const base='http://'+origin.host;
+      const admin=await browser.newContext({viewport:{width:390,height:844}});
+      await admin.addCookies([{name:'__Host-erp-session',value:principals.registrar.session,url:origin.href,secure:true,httpOnly:true,sameSite:'Lax'}]);
+      const adminPage=await admin.newPage();
+      origin.protocol='http:';
+      try{
+        await adminPage.goto(base+'/portal');
+        await adminPage.getByRole('link',{name:'Open School ERP'}).click();
+        await adminPage.getByRole('link',{name:'Department module controls',exact:false}).click();
+        await adminPage.getByRole('heading',{name:'Department module controls'}).waitFor();
+        const teaching=adminPage.locator('details').filter({hasText:'Middle School · Teacher'});
+        await teaching.locator('summary').click();
+        const assessmentSwitch=teaching.locator('li').filter({hasText:'Assessments and marks'});
+        await assessmentSwitch.getByRole('button',{name:'Turn off'}).click();
+        await assessmentSwitch.getByRole('button',{name:'Turn on'}).click();
+        await assessmentSwitch.getByRole('button',{name:'Turn off'}).waitFor();
+      }finally{origin.protocol='https:';await admin.close()}
       for(const [role,heading] of [['faculty','Class sections'],['parent','My children']]){
         const session=await browser.newContext({viewport:{width:390,height:844}});
         await session.addCookies([{name:'__Host-erp-session',value:principals[role].session,url:origin.href,secure:true,httpOnly:true,sameSite:'Lax'}]);
@@ -142,10 +288,13 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
         if(role==='parent'){
           await page.getByRole('link',{name:'Isha Rao',exact:true}).click();
           await page.getByRole('heading',{name:'Isha Rao',exact:true}).waitFor();
-          await page.getByText('Term 1 · Mathematics · Quiz · 18/20',{exact:true}).waitFor();
+          await page.getByText(/Term 1 · Mathematics · Quiz · 18\/20/).waitFor();
         }else{
           await page.getByRole('link',{name:/Class 8 · Section A/}).click();
           await page.getByRole('heading',{name:'Attendance and roster'}).waitFor();
+          await page.goto(base+'/school.html?institution='+institution+'&campus='+campus+'#faculty');
+          await page.getByRole('link',{name:'Test Teacher',exact:true}).click();
+          await page.getByRole('heading',{name:'Joining profile'}).waitFor();
         }
         await session.close();
       }

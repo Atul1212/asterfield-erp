@@ -18,9 +18,7 @@ const detail=document.querySelector('#detail-dialog');
 const enquiry=document.querySelector('#enquiry-dialog');
 const hostedPublic=document.body.hasAttribute('data-hosted-public');
 let hostedAdmissions=false;
-if(hostedPublic){
-  try{hostedAdmissions=(await api('/api/school/admissions')).enabled===true}catch{}
-}
+try{hostedAdmissions=(await api('/api/school/admissions')).enabled===true}catch{}
 if(hostedPublic){
   const share=document.querySelector('#footer-share');
   const homepage=encodeURIComponent(new URL('/',location.origin).href);
@@ -95,8 +93,8 @@ form.addEventListener('submit',async event=>{
   errorNode.textContent='';button.disabled=true;button.textContent='Saving…';
   try{
     const payload={...Object.fromEntries(values),consent:values.has('consent'),requestId:enquiryRequestId};
-    if(hostedPublic)payload.grade=String(payload.programId??'').slice(7).toUpperCase();
-    const result=await api(hostedPublic?'/api/school/admissions':'/api/enquiries',{method:'POST',body:payload});
+    if(hostedAdmissions)payload.grade=String(payload.programId??'').slice(7).toUpperCase();
+    const result=await api(hostedAdmissions?'/api/school/admissions':'/api/enquiries',{method:'POST',body:payload});
     document.querySelector('#enquiry-reference').textContent='Reference '+result.id;
     const success=document.querySelector('#enquiry-success');
     success.querySelector('h2').id='enquiry-success-title';

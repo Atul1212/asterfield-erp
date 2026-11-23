@@ -9,6 +9,7 @@ import {overview,moduleFlow,moduleGroups,directoryScreen,recordScreen,contactKey
 import {contentConsole} from './content-console.mjs';
 import {studentDirectory,studentDetail,sectionOptions} from './student-console.mjs';
 import {shell,loginShell} from './campus-shell.mjs';
+import {mountSchool,unmountSchool} from './hosted-school.mjs';
 import {classLabel} from './school-catalog.mjs';
 import {classWorkspace} from './school-console.mjs';
 
@@ -184,6 +185,18 @@ function readContacts(){
 }
 function currentSection(){
   const key=location.hash.slice(1);
+  if(user?.super&&user.schoolScope){
+    const legacy=key.match(/^legacy\/(module-\d{2}(?:\/(?:insights|records|work|connections))?)$/);
+    if(legacy)return legacy[1];
+    const moduleId=key.match(/^module-(\d{2})(?:\/|$)/)?.[1];
+    const schoolRoute={
+      '04':'admissions','05':'students','06':'classes','08':'classes','09':'classes','11':'classes',
+      '12':'students','13':'students','15':'library','17':'transport','22':'reports'
+    }[moduleId]??new Map([['admissions','admissions'],['students','students'],['school-classes','classes'],['attendance','classes']]).get(key);
+    if(schoolRoute)return 'school/'+schoolRoute;
+  }
+  if(user?.schoolScope&&(/^school(?:\/[A-Za-z0-9/-]+)?$/.test(key)||user.schoolOnly))
+    return /^school(?:\/[A-Za-z0-9/-]+)?$/.test(key)?key:'school';
   if(user?.super&&/^school-class-\d+$/.test(key))return key;
   if(user?.super&&(['overview','modules','masters','students','school-classes'].includes(key)||/^(?:module-\d{2}(?:\/(?:insights|records|work|connections))?|sample-[A-Za-z0-9-]+|student-[A-Za-z0-9-]+)$/.test(key)))return key;
   if(key==='access'||(key==='content'&&allowed('content.read'))||(key==='admissions'&&allowed('admissions.read'))||(key==='attendance'&&allowed('attendance.read')))return key;
@@ -191,6 +204,7 @@ function currentSection(){
 }
 async function render(){
   const version=++renderVersion;
+  unmountSchool();
   view.setAttribute('aria-busy','true');
   try{
     if(!user||user.mustChange||mode==='password'){
@@ -199,7 +213,8 @@ async function render(){
       authForm();return;
     }
     section=currentSection();
-    const content=await workspace();
+    const schoolPage=section==='school'||section.startsWith('school/');
+    const content=schoolPage?'<div class="register-main school-in-shell" data-school-workspace></div>':await workspace();
     if(version!==renderVersion)return;
     const headings={access:user.super?'Access management':'My access',masters:'Institution masters',content:'Website content',admissions:'Admissions',attendance:'Attendance','school-classes':'Classes and sections'};
     const title=headings[section]?'<div class="screen-title"><h1>'+headings[section]+'</h1></div>':'';
@@ -219,6 +234,8 @@ async function render(){
     const nav=view.querySelector('.office-rail nav');nav.scrollTop=oldScroll;
     const current=nav.querySelector('[aria-current=page]');
     if(current&&nav.clientHeight){const row=current.getBoundingClientRect(),box=nav.getBoundingClientRect();if(row.bottom>box.bottom)nav.scrollTop+=row.bottom-box.bottom;else if(row.top<box.top)nav.scrollTop+=row.top-box.top;}
+    if(schoolPage)await mountSchool({element:view.querySelector('[data-school-workspace]'),statusElement:status,
+      schoolScope:user.schoolScope,hashPrefix:'school/',route:section==='school'?'home':section.slice(7)});
   }finally{if(version===renderVersion)view.setAttribute('aria-busy','false');}
 }
 window.addEventListener('hashchange',()=>{
@@ -347,7 +364,10 @@ view.addEventListener('submit',event=>{
       await render();notify('Student contact saved.');return;
     }
     if(op==='login'){challenge=(await post(op,data)).challenge;mode='verify';}
-    else if(op==='verify'){await post(op,{challenge,code:data.code});challenge=undefined;mode='login';}
+    else if(op==='verify'){
+      const result=await post(op,{challenge,code:data.code});challenge=undefined;mode='login';
+      if(result.school)history.replaceState(null,'',location.pathname+'#school');
+    }
     else if(op==='signup'||op==='forgot'){message=(await post(op,data)).message;mode='login';}
     else if(op==='password'){await post(op,{current:data.password,password:data.next});mode='login';message='Password changed. Sign in with your new password.';}
     else if(op==='users'){const result=await post(op,{series:data.series,roleIds:fields.getAll('selection').map(Number)});message='Login ID: '+result.username+' · Temporary password (shown once, valid for 24 hours): '+result.temporaryPassword;}
