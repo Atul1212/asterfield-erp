@@ -41,7 +41,7 @@ const registrar=()=>workspace.roles.includes('registrar');
 const accounts=()=>registrar()||workspace.roles.includes('accounts');
 const enabled=(module,role)=>role?workspace.modules[module]?.includes(role):Boolean(workspace.modules[module]?.length);
 const adminPlacement=()=>enabled('classes','registrar')&&enabled('student-records','registrar');
-const classPicker=sections=>select('sectionId','Class and section',sections.map(s=>[s.id,placement(s)]),'required');
+const classPicker=sections=>select('sectionId','Class and section',[['','Choose a class and section'],...sections.map(s=>[s.id,placement(s)])],'required');
 
 function admissionForm(enquiry){
   const sections=enquiry?workspace.sections.filter(s=>s.grade===enquiry.grade):workspace.sections;
@@ -53,25 +53,37 @@ function admissionForm(enquiry){
 }
 function home(view='home'){
   const parent=workspace.roles.includes('parent')&&!accounts();
+  const student=workspace.roles.includes('student')&&!accounts()&&!parent;
   if(view==='library'||view==='transport'){
-    if(!enabled(view,'registrar')||!enabled('student-records','registrar'))return '<h1>Access unavailable</h1>';
+    if(!workspace.modules[view].some(role=>enabled('student-records',role)))return '<h1>Access unavailable</h1>';
     return `<h1>${view==='library'?'Library loans':'Transport assignments'}</h1><section class="desk-card"><h2>Choose a student</h2>
       ${list(workspace.students.filter(s=>s.status==='Enrolled').map(s=>`<a href="#student/${esc(s.id)}/${view}">${esc(s.name)}</a> · ${esc(placement(s))}`),
       'No enrolled students.')}</section>`;
   }
-  const enrolled=list(workspace.students.map(s=>`<a href="#student/${esc(s.id)}">${esc(s.name)}</a> · ${esc(placement(s))}`),parent?'Ask the school office to link your child.':'No student profiles available.');
+  const enrolled=list(workspace.students.map(s=>`<a href="#student/${esc(s.id)}">${esc(s.name)}</a> · ${esc(placement(s))}`),
+    parent?'Ask the school office to link your child.':student?'Ask the school office to link your student record.':'No student profiles available.');
   const sectionList=list(workspace.sections.map(s=>`<a href="#class/${esc(s.id)}">${esc(placement(s))}</a>`),'No class sections available.');
   const next={New:'Reviewing',Reviewing:'Contacted',Contacted:'Closed'};
-  const admissions=registrar()&&(enabled('classes','registrar')||enabled('admissions','registrar'))?'<section class="desk-card"><h2>School admissions and setup</h2>'+
-    (enabled('classes','registrar')?form('section',field('year','Academic year (YYYY-YY)','text','','required')+
-    select('grade','Class',classes.map(([id,label])=>[id,label]),'required')+field('code','Section code','text','','required'),'Add class section'):'')+
+  const admissions=(enabled('classes','registrar')||enabled('admissions'))?'<section class="desk-card"><h2>'+
+    (registrar()?'School admissions and setup':'Admissions queue')+'</h2>'+
+    (enabled('classes','registrar')?'<details><summary>Set up academic year</summary>'+
+      form('year-setup',field('year','Academic year (YYYY-YY)','text','','required maxlength="7" placeholder="2027-28"')+
+      field('codes','Section codes separated by commas','text','A','required maxlength="110"'),'Create PG–12 sections')+
+      form('section',field('year','Academic year (YYYY-YY)','text','','required')+
+      select('grade','Class',classes.map(([id,label])=>[id,label]),'required')+field('code','Section code','text','','required'),'Add one class section')+'</details>':'')+
     (adminPlacement()?'<details><summary>Direct admission</summary>'+admissionForm()+'</details>':'')+workspace.enquiries.map(q=>`<details><summary>${esc(q.name+' · '+classLabel(q.grade)+' · '+q.status)}</summary>
-      <p>${esc(q.email+' · '+q.message)}</p>${q.student_id?`<a href="#student/${esc(q.student_id)}">Open admitted student</a>`:
-      (next[q.status]?form('review',hidden('id',q.id)+hidden('status',next[q.status]),'Move to '+next[q.status]):'')+(q.status==='Contacted'&&adminPlacement()?admissionForm(q):'')}</details>`).join('')+'</section>':'';
+      <p>${esc(q.email+' · '+q.message)}</p>${registrar()&&q.student_id?`<a href="#student/${esc(q.student_id)}">Open admitted student</a>`:''}
+      ${list((q.reviews??[]).map(r=>esc(r.status+(r.note?' · '+r.note:''))),'No review history.')}
+      ${next[q.status]?form('review',hidden('id',q.id)+hidden('status',next[q.status])+
+        field('note',q.status==='Contacted'?'Closure reason':'Review note','text','','maxlength="300"'+(q.status==='Contacted'?' required':'')),
+        'Move to '+next[q.status]):''}${q.status==='Contacted'&&adminPlacement()&&enabled('admissions','registrar')?admissionForm(q):''}</details>`).join('')+'</section>':'';
   return `<h1>School workspace</h1>${registrar()?'<p><a href="#module-controls">Department module controls →</a></p>':''}
+    ${['library','transport'].filter(name=>workspace.modules[name].some(role=>enabled('student-records',role))).map(name=>
+      '<p><a href="#'+name+'">'+(name==='library'?'Library loans':'Transport assignments')+' →</a></p>').join('')}
     ${enabled('faculty-records')?'<p><a href="#faculty">'+(registrar()?'Faculty directory and joining records':'My faculty profile')+' →</a></p>':''}<div class="student-layout">
     ${['home','classes'].includes(view)&&(enabled('classes','registrar')||enabled('classes','faculty'))?'<section class="desk-card"><h2>Class sections</h2>'+sectionList+'</section>':''}
-    ${['home','students'].includes(view)&&enabled('student-records')&&(parent||accounts())?'<section class="desk-card"><h2>'+(parent?'My children':'Students')+'</h2>'+enrolled+'</section>':''}
+    ${['home','students'].includes(view)&&enabled('student-records')&&(parent||student||accounts())?'<section class="desk-card"><h2>'+
+      (parent?'My children':student?'My student record':'Students')+'</h2>'+enrolled+'</section>':''}
     ${['home','admissions','classes'].includes(view)?admissions:''}</div>`;
 }
 function facultyForm(p={}){
@@ -106,14 +118,15 @@ function facultyPage({profile:p,classes,canEdit,documents}){
     ${canEdit?'<section class="desk-card"><h2>Manage faculty record</h2><details><summary>Edit profile</summary>'+facultyForm(p)+'</details></section>':''}
     ${documents?documentPanel('document-faculty','facultyId',p.id,documents):''}</div>`;
 }
-const roleName={registrar:'Administration',faculty:'Teacher',accounts:'Accounts',parent:'Parent'};
+const roleName={registrar:'Administration',faculty:'Teacher',accounts:'Accounts',parent:'Parent',student:'Student',
+  admissions:'Admissions Desk',librarian:'Library Desk',transport:'Transport Desk'};
 function moduleControls({departments,assignments,roles}){
   const expanded=new Set([...root.querySelectorAll('details[data-department][open]')].map(el=>el.dataset.department));
   const cards=departments.map(dept=>{
     const target=hidden('departmentId',dept.id);
     const eligible=assignments.filter(a=>a.role===dept.role);
     return `<details data-department="${esc(dept.id)}" ${expanded.has(dept.id)?'open':''}><summary>${esc(dept.name)} · ${esc(roleName[dept.role])}</summary>
-    <ul>${dept.modules.map(m=>`<li><strong>${esc(m.label)}</strong> · ${m.enabled?'On':'Off'}
+    <ul>${dept.modules.map(m=>`<li><strong>${esc(m.label)}</strong> · ${m.enabled?'On':'Off'}${m.baselineBlocked?' · Disabled for this role':''}
       ${form('module-toggle',target+hidden('module',m.id)+hidden('enabled',!m.enabled),m.enabled?'Turn off':'Turn on')}</li>`).join('')}</ul>
     <h3>Assigned accounts</h3>${list(eligible.filter(a=>a.department_id===dept.id).map(a=>esc(a.subject)),'No active accounts in this department.')}
     ${eligible.length?form('department-member',target+select('accountId','Move account to this department',eligible.map(a=>[a.account_id,a.subject]),'required'),'Assign account'):''}</details>`;
@@ -123,17 +136,34 @@ function moduleControls({departments,assignments,roles}){
   <section class="desk-card"><h2>Add a department</h2>${form('department',field('name','Department name','text','','required')+
     select('role','Access role',roles.map(r=>[r,roleName[r]]),'required'),'Create department')}</section></div>`;
 }
-function accessForm(action,id,key,person){
-  return form(action,hidden(key,id)+field('accountId',person+' account UUID','text','','required')+
-    select('grant','Access',[['true','Grant access'],['false','Revoke access']]),'Save access');
+function accessPanel(action,id,key,person,entries){
+  const assigned=entries.filter(a=>a.assigned);
+  const candidates=action==='student-access'&&assigned.length?[]:entries.filter(a=>!a.assigned);
+  const choices=(accounts,grant)=>form(action,hidden(key,id)+hidden('grant',grant)+
+    select('accountId',person+' account',[['','Choose an account'],...accounts.map(a=>[a.id,a.name])],'required'),
+    grant?'Grant '+person.toLowerCase()+' access':'Revoke '+person.toLowerCase()+' access');
+  return list(assigned.map(a=>esc(a.name)),'No active '+person.toLowerCase()+' linked.')+
+    (candidates.length?choices(candidates,true):'')+(assigned.length?choices(assigned,false):'')+
+    (!entries.length?'<p>Ask identity administration to activate the matching campus role.</p>':'');
 }
-function classPage({section,roster,subjects,periods,assessments,canTakeAttendance,canAssess,canEditClass}){
+function classPage({section,roster,subjects,periods,assessments,teachers,attendanceRevision,canTakeAttendance,canAssess,canEditClass}){
   const id=section.id;
   const scoped=hidden('sectionId',id);
   const subject=select('subjectId','Subject',subjects.map(s=>[s.id,s.code+' · '+s.title]),'required');
   const markOptions=['','Present','Absent','Late','Excused'].map(value=>[value,value||'Choose mark']);
   const attendance=attendanceDate&&roster.length?form('attendance',scoped+hidden('day',attendanceDate)+
-    roster.map(r=>`<label>${esc(r.roll+' · '+r.name)}<select name="mark-${esc(r.id)}" required>${options(markOptions,r.mark??'')}</select></label>`).join(''),'Save attendance'):'';
+    hidden('attendanceRevision',attendanceRevision)+
+    roster.map(r=>`<label>${esc(r.roll+' · '+r.name)}<select name="mark-${esc(r.id)}" required>${options(markOptions,r.mark??'')}</select></label>`).join('')+
+    (attendanceRevision?field('correctionReason','Reason when changing saved marks','text','','maxlength="300"'):''),'Save attendance'):'';
+  const results=assessments.map(a=>{
+    const target=scoped+hidden('assessmentId',a.id);
+    return `<details><summary>${esc([a.term,a.subject,a.title,a.held_on,a.published_at?'Published':'Draft'].filter(Boolean).join(' · '))}</summary>
+      ${list(a.marks.map(m=>esc(m.name+' · '+m.score+'/'+a.maximum)),'No marks recorded.')}
+      ${!a.published_at&&a.eligible.length?form('marks',target+select('studentId','Student',a.eligible.map(r=>[r.id,r.name]),'required')+
+        field('score','Score','number','','required min="0" max="'+a.maximum+'"'),'Save mark'):''}
+      ${canEditClass&&enabled('assessments','registrar')&&a.marks.length?form(a.published_at?'reopen-assessment':'publish-assessment',target+
+        field('reason','Review reason','text','','required maxlength="300"'),a.published_at?'Reopen results':'Publish results'):''}</details>`;
+  }).join('');
   return `<h1>${esc(placement(section))}</h1><div class="student-layout">
     <section class="desk-card"><h2>${canTakeAttendance?'Attendance and roster':'Class roster'}</h2>${canTakeAttendance?`<form data-date>${field('day','Date','date',attendanceDate||dateNow(),'required')}${button('Load roster')}</form>`:''}
     ${attendance||list(roster.map(r=>esc(r.roll+' · '+r.name)),'No enrolled students.')}</section>
@@ -141,16 +171,16 @@ function classPage({section,roster,subjects,periods,assessments,canTakeAttendanc
       ${canEditClass?'<details><summary>Add subject or period</summary>'+form('subject',scoped+field('code','Subject code','text','','required')+field('title','Subject name','text','','required'),'Add subject')+
       form('period',scoped+subject+select('day','Weekday',weekdays.map((d,i)=>[i+1,d]))+field('starts','Starts','time','','required')+field('ends','Ends','time','','required')+
       field('teacher','Teacher','text','','required')+field('room','Room','text','','required'),'Add period')+'</details>':''}</section>
-    ${canAssess?`<section class="desk-card"><h2>Assessments and marks</h2>${list(assessments.map(a=>esc(a.term+' · '+a.subject+' · '+a.title+' / '+a.maximum)),'No assessments yet.')}
-      <details><summary>Create assessment or record marks</summary>
+    ${canAssess?`<section class="desk-card"><h2>Assessments and marks</h2>${results||'<p>No assessments yet.</p>'}
+      <details><summary>Create assessment</summary>
       ${form('assessment',scoped+subject+field('term','Term','text','','required')+field('title','Assessment title','text','','required')+
+      field('heldOn','Assessment date','date',dateNow(),'required')+
       field('maximum','Maximum marks','number','','required min="1" max="1000"'),'Create assessment')}
-      ${form('marks',scoped+select('assessmentId','Assessment',assessments.map(a=>[a.id,a.term+' · '+a.subject+' · '+a.title]),'required')+
-      select('studentId','Student',roster.map(r=>[r.id,r.name]),'required')+field('score','Score','number','','required min="0"'),'Save mark')}</details></section>`:''}
-    ${canEditClass&&enabled('access-links','registrar')?'<section class="desk-card"><h2>Assigned teacher</h2>'+accessForm('teacher',id,'sectionId','Teacher')+'</section>':''}</div>`;
+      </details></section>`:''}
+    ${teachers?'<section class="desk-card"><h2>Assigned teachers</h2>'+accessPanel('teacher',id,'sectionId','Teacher',teachers)+'</section>':''}</div>`;
 }
-function studentServices(student,services){
-  return ['library','transport'].filter(name=>enabled(name,'registrar')).map(name=>{
+function studentServices(student,services,serviceAccess=[]){
+  return serviceAccess.map(name=>{
     const loan=name==='library',title=loan?'Library loans':'Transport assignments',owner=hidden('studentId',student);
     return `<section class="desk-card" id="${name}"><h2>${title}</h2>${list(services.filter(s=>s.service===name).map(s=>
       `<strong>${esc(s.label)}</strong> · ${esc([s.reference,s.started_on,s.due_on?'Due '+s.due_on:'',s.closed_on?'Closed '+s.closed_on:'Open'].filter(Boolean).join(' · '))}
@@ -169,7 +199,7 @@ function placementApproval(student,enrolments){
   return '<details><summary>Transfer to another section</summary>'+form('transfer',common,'Approve transfer')+'</details>'+
     '<details><summary>Promote to next class</summary>'+form('promotion',common,'Approve promotion')+'</details>';
 }
-function studentPage({student:s,enrolments,currentPlacement,attendance,marks,periods,invoices,services,documents,canViewTimetable,canViewAttendance,canViewMarks,canViewFees}){
+function studentPage({student:s,enrolments,currentPlacement,attendance,marks,periods,invoices,services,serviceAccess,documents,access,canViewTimetable,canViewAttendance,canViewMarks,canViewFees}){
   const fees=invoices.map(invoice=>{
     const billed=invoice.lines.reduce((n,l)=>n+BigInt(l.amount_paise)*(l.kind==='credit'?-1n:1n),0n);
     const paid=invoice.payments.reduce((n,p)=>n+BigInt(p.amount_paise)-p.refunds.reduce((a,f)=>a+BigInt(f.amount_paise),0n),0n);
@@ -211,8 +241,9 @@ function studentPage({student:s,enrolments,currentPlacement,attendance,marks,per
     '</details></section>':''}
     ${s.admission_details?'<section class="desk-card"><h2>Admission file</h2>'+detailOverview(studentGroups,s.admission_details)+'</section>':''}
     ${enabled('documents','registrar')&&s.admission_details?documentPanel('document-student','studentId',s.id,documents):''}
-    ${enabled('student-records','registrar')?studentServices(s.id,services):''}
-    ${enabled('access-links','registrar')&&enabled('student-records','registrar')?'<section class="desk-card"><h2>Parent access</h2>'+accessForm('parent',s.id,'studentId','Parent')+'</section>':''}</div>`;
+    ${studentServices(s.id,services,serviceAccess)}
+    ${access?'<section class="desk-card"><h2>Parent access</h2>'+accessPanel('parent',s.id,'studentId','Parent',access.parents)+'</section>'+
+    '<section class="desk-card"><h2>Student login</h2>'+accessPanel('student-access',s.id,'studentId','Student',access.students)+'</section>':''}</div>`;
 }
 
 function schoolReport({asOf,year,sections,services}){
@@ -255,7 +286,7 @@ async function submitSchool(e){
   const button=form.querySelector('button[type=submit]');
   button.disabled=true;
   try{
-    for(const field of ['roll','revision','maximum','score'])if(input[field]!==undefined)input[field]=Number(input[field]);
+    for(const field of ['roll','revision','maximum','score','attendanceRevision'])if(input[field]!==undefined)input[field]=Number(input[field]);
     if(action==='period')input.day=Number(input.day);
     if(input.grant!==undefined)input.grant=input.grant==='true';
     if(input.enabled!==undefined)input.enabled=input.enabled==='true';

@@ -26,3 +26,9 @@ GRANT UPDATE(account_id,employee_code,name,work_email,mobile,designation,departm
 GRANT SELECT,INSERT ON erp_school.placement_history,erp_school.placement_approval,erp_school.student_service,erp_school.document,
   erp_school.payment_reconciliation,erp_school.payment_refund TO :"runtime_role";
 GRANT UPDATE(closed_on) ON erp_school.student_service TO :"runtime_role";
+GRANT SELECT,INSERT,DELETE ON erp_school.student_account TO :"runtime_role";
+GRANT SELECT,INSERT ON erp_school.attendance_revision TO :"runtime_role";
+GRANT UPDATE(revision) ON erp_school.attendance_revision TO :"runtime_role";
+GRANT INSERT ON erp_school.attendance_correction,erp_school.result_review TO :"runtime_role";
+GRANT UPDATE(published_at) ON erp_school.assessment TO :"runtime_role";
+GRANT SELECT,INSERT ON erp_school.enquiry_review TO :"runtime_role";

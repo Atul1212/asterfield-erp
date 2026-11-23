@@ -1,5 +1,6 @@
 import {serveRegisterApi} from './register-api.mjs';
 import {serveSchoolApi} from './school-api.mjs';
+import {schoolRoles} from './school-modules.mjs';
 import {createServer} from 'node:http';
 import {serveWebsite} from './website.mjs';
 
@@ -44,7 +45,7 @@ export function productionServer({origin, store, oidc, ready, schemaReady, opera
       if (req.method==='GET' && url.pathname==='/portal') {
         const memberships = await store.memberships(userToken);
         return send(200,html('<h1>Asterfield Campus Access</h1>' +
-          (memberships.length ? '<h2>Your campus memberships</h2><ul>'+memberships.map(m=>`<li>${escape(m.institution)} · ${escape(m.campus)} · ${escape(m.role)}${school&&['registrar','faculty','parent','accounts'].includes(m.role) ? ' · <a href="/school.html?campus='+encodeURIComponent(m.campus_id)+'&amp;institution='+encodeURIComponent(m.institution_id)+'">Open School ERP</a>' : operations ? ' · <a href="/register.html?campus='+encodeURIComponent(m.campus_id)+'&amp;institution='+encodeURIComponent(m.institution_id)+'">Open demo registers</a>' : ''}</li>`).join('')+
+          (memberships.length ? '<h2>Your campus memberships</h2><ul>'+memberships.map(m=>`<li>${escape(m.institution)} · ${escape(m.campus)} · ${escape(m.role)}${school&&schoolRoles.includes(m.role) ? ' · <a href="/school.html?campus='+encodeURIComponent(m.campus_id)+'&amp;institution='+encodeURIComponent(m.institution_id)+'">Open School ERP</a>' : operations ? ' · <a href="/register.html?campus='+encodeURIComponent(m.campus_id)+'&amp;institution='+encodeURIComponent(m.institution_id)+'">Open demo registers</a>' : ''}</li>`).join('')+
             '</ul><form action="/auth/logout" method="post"><button>Sign out</button></form>' :
             '<p><a href="/auth/login">Sign in with your institution</a></p>')));
       }

@@ -16,6 +16,7 @@ import {importSchool} from '../src/db/import-school.mjs';
 import {identityStore} from '../production/identity.mjs';
 import {schoolStore} from '../production/school-store.mjs';
 import {productionServer} from '../production/http.mjs';
+import {verifySchoolRuntime} from '../production/school-readiness.mjs';
 
 test('PostgreSQL school migration and hosted API enforce teacher and parent scope',async t=>{
   const directory=await mkdtemp(join(tmpdir(),'school-pg-'));
@@ -28,7 +29,7 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
   const db=url?new pg.Client({connectionString:url}):new PGlite();
   if(url)await db.connect();
   t.after(()=>url?db.end():db.close());
-  const adapter={query:(sql,params)=>url||params||/^SELECT (?!pg_advisory)/.test(sql)?db.query(sql,params):db.exec(sql)};
+  const adapter={query:(sql,params)=>url||params||/^SELECT\s+(?!pg_advisory)/.test(sql)?db.query(sql,params):db.exec(sql)};
   await migrate(adapter);
   const one=async(sql,args)=>(await db.query(sql,args)).rows[0];
   const {id:institution}=await one("INSERT INTO erp_identity.institution(name) VALUES('School test') RETURNING id");
@@ -36,7 +37,7 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
   const {id:otherCampus}=await one("INSERT INTO erp_identity.campus(institution_id,name) VALUES($1,'Other') RETURNING id",[institution]);
   const issuer='https://fixture.invalid';
   const principals={};
-  for(const role of ['registrar','faculty','parent','accounts']){
+  for(const role of ['registrar','faculty','parent','accounts','student','admissions','librarian','transport']){
     const subject=crypto.randomUUID();
     const {id}=await one('INSERT INTO erp_identity.account(issuer,subject) VALUES($1,$2) RETURNING id',[issuer,subject]);
     await db.query('INSERT INTO erp_identity.membership(account_id,institution_id,campus_id,role) VALUES($1,$2,$3,$4)',[id,institution,campus,role]);
@@ -56,6 +57,14 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
   await adapter.query(grants.replaceAll(':"runtime_role"',runtime));
   await adapter.query('GRANT USAGE ON SCHEMA erp_identity TO '+runtime+'; GRANT SELECT ON ALL TABLES IN SCHEMA erp_identity TO '+runtime+
     '; GRANT INSERT,DELETE ON erp_identity.session TO '+runtime+'; GRANT INSERT ON erp_identity.audit TO '+runtime);
+  await adapter.query('SET ROLE '+runtime);
+  await verifySchoolRuntime(adapter);
+  await adapter.query('RESET ROLE');
+  await adapter.query('REVOKE INSERT ON erp_school.attendance_correction FROM '+runtime);
+  await adapter.query('SET ROLE '+runtime);
+  await assert.rejects(verifySchoolRuntime(adapter),/attendance_review/);
+  await adapter.query('RESET ROLE');
+  await adapter.query('GRANT INSERT ON erp_school.attendance_correction TO '+runtime);
   await adapter.query('SET ROLE '+runtime);
   const store=identityStore(adapter);
   for(const p of Object.values(principals))p.session=await store.openSession(issuer,p.subject);
@@ -83,9 +92,18 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
   const a=all.sections.find(r=>r.grade==='8'&&r.code==='A'),b=all.sections.find(r=>r.grade==='8'&&r.code==='B');
   assert.equal((await call('workspace','faculty')).data.sections.length,0);
   assert.equal((await call('workspace','parent')).data.students.length,0);
+  assert.equal((await call('workspace','student')).data.students.length,0);
   assert.equal((await post('faculty',{action:'teacher',sectionId:a.id,accountId:principals.faculty.id,grant:true})).status,403);
   assert.equal((await post('registrar',{action:'teacher',sectionId:a.id,accountId:principals.faculty.id,grant:true})).status,200);
   assert.equal((await post('registrar',{action:'parent',studentId:'AST-24041',accountId:principals.parent.id,grant:true})).status,200);
+  const studentGrant={action:'student-access',studentId:'AST-24041',accountId:principals.student.id,grant:true};
+  assert.equal((await post('registrar',studentGrant)).status,200);
+  assert.equal((await post('registrar',{...studentGrant,studentId:'AST-24052'})).status,409);
+  assert.equal((await post('accounts',studentGrant)).status,403);
+  assert.deepEqual((await call('workspace','student')).data.students.map(r=>r.id),['AST-24041']);
+  assert.equal((await call('students/AST-24052','student')).status,404);
+  const options=(await call('students/AST-24041','registrar')).data.access;
+  assert.equal(options.students.find(a=>a.id===principals.student.id).assigned,true);
   assert.deepEqual((await call('workspace','faculty')).data.sections.map(r=>r.id),[a.id]);
   assert.deepEqual((await call('workspace','parent')).data.students.map(r=>r.id),['AST-24041']);
   assert.equal((await call('classes/'+b.id,'faculty')).status,404);
@@ -94,10 +112,17 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
   assert.equal((await call('students/AST-24041','faculty')).status,403);
   const date=a.year.slice(0,4)+'-06-10';
   const cls=(await call('classes/'+a.id+'?date='+date,'faculty')).data;
-  const attendance={action:'attendance',sectionId:a.id,day:date,records:cls.roster.map(r=>({id:r.id,mark:'Present'}))};
+  const attendance={action:'attendance',sectionId:a.id,day:date,attendanceRevision:cls.attendanceRevision,
+    records:cls.roster.map(r=>({id:r.id,mark:'Present'}))};
   assert.equal((await post('faculty',{...attendance,sectionId:b.id})).status,404);
   assert.equal((await post('faculty',{...attendance,records:[{id:'another-student',mark:'Present'},...attendance.records.slice(1)]})).status,400);
   assert.equal((await post('faculty',attendance)).status,200);
+  const savedAttendance=(await call('classes/'+a.id+'?date='+date,'faculty')).data;
+  const correction={...attendance,attendanceRevision:savedAttendance.attendanceRevision,
+    records:attendance.records.map(r=>({...r,mark:r.id==='AST-24041'?'Late':'Present'}))};
+  assert.equal((await post('faculty',attendance)).status,409);
+  assert.equal((await post('faculty',correction)).status,400);
+  assert.equal((await post('faculty',{...correction,correctionReason:'Arrival recorded in office log'})).status,200);
   assert.equal((await call('module-controls','faculty')).status,403);
   const controls=await call('module-controls','registrar');
   assert.equal(controls.status,200);
@@ -109,7 +134,7 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
   assert.equal((await post('faculty',attendance)).status,403);
   assert.equal((await call('classes/'+a.id,'faculty')).data.canTakeAttendance,false);
   assert.equal((await toggle('faculty','attendance',true)).status,200);
-  assert.equal((await post('faculty',attendance)).status,200);
+  assert.equal((await post('faculty',attendance)).status,409);
   const custom=await post('registrar',{action:'department',name:'Middle School',role:'faculty'});
   assert.equal(custom.status,200);
   assert.equal((await toggle(custom.data.id,'assessments',false)).status,200);
@@ -118,15 +143,27 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
   assert.equal((await call('classes/'+a.id,'faculty')).data.canAssess,false);
   assert.equal((await call('classes/'+b.id,'faculty')).status,404);
   assert.equal((await toggle(custom.data.id,'assessments',true)).status,200);
+  assert.equal((await toggle('faculty','assessments',false)).status,200);
+  assert.equal((await call('classes/'+a.id,'faculty')).data.canAssess,false);
+  assert.equal((await toggle('faculty','assessments',true)).status,200);
   const subject=(await post('registrar',{action:'subject',sectionId:a.id,code:'MATH',title:'Mathematics'})).data.id;
   const period={action:'period',sectionId:a.id,subjectId:subject,day:1,starts:'09:00',ends:'09:45',teacher:'Test Teacher',room:'Room 8A'};
   assert.equal((await post('registrar',period)).status,200);
   assert.equal((await post('registrar',period)).status,409);
-  const assessment=(await post('faculty',{action:'assessment',sectionId:a.id,subjectId:subject,term:'Term 1',title:'Quiz',maximum:20})).data.id;
-  assert.equal((await post('faculty',{action:'marks',sectionId:a.id,assessmentId:assessment,studentId:'AST-24041',score:18})).status,200);
+  const assessment=(await post('faculty',{action:'assessment',sectionId:a.id,subjectId:subject,term:'Term 1',title:'Quiz',heldOn:date,maximum:20})).data.id;
+  const score={action:'marks',sectionId:a.id,assessmentId:assessment,studentId:'AST-24041',score:18};
+  assert.equal((await post('faculty',score)).status,200);
+  assert.ok(!(await call('students/AST-24041','parent')).data.marks.some(m=>m.title==='Quiz'));
+  const publish={action:'publish-assessment',sectionId:a.id,assessmentId:assessment,reason:'Checked scores against mark sheet'};
+  assert.equal((await post('faculty',publish)).status,403);
+  assert.equal((await post('registrar',publish)).status,200);
+  assert.equal((await post('faculty',{...score,score:17})).status,409);
+  assert.equal((await post('registrar',{...publish,action:'reopen-assessment'})).status,200);
+  assert.ok(!(await call('students/AST-24041','student')).data.marks.some(m=>m.title==='Quiz'));
+  assert.equal((await post('registrar',publish)).status,200);
   const child=await call('students/AST-24041','parent');
   assert.equal(child.status,200);
-  assert.equal(child.data.attendance[0].mark,'Present');
+  assert.equal(child.data.attendance[0].mark,'Late');
   assert.equal(child.data.marks[0].score,18);
   assert.equal(child.data.marks[0].year,a.year);
   assert.equal(child.data.periods[0].subject,'Mathematics');
@@ -148,9 +185,13 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
   const enquire=await call('admissions',undefined,application);
   assert.equal(enquire.status,201);
   assert.deepEqual((await call('admissions',undefined,application)).data,enquire.data);
-  const next=(await post('registrar',{action:'review',id:enquire.data.id,status:'Reviewing'}));
+  const next=(await post('admissions',{action:'review',id:enquire.data.id,status:'Reviewing',note:'Initial enquiry checked'}));
   assert.equal(next.status,200);
+  assert.equal((await call('workspace','admissions')).data.enquiries.find(e=>e.id===enquire.data.id).reviews[0].note,'Initial enquiry checked');
+  assert.equal((await call('students/AST-24041','admissions')).status,403);
+  assert.equal((await call('module-controls','admissions')).status,403);
   assert.equal((await post('registrar',{action:'review',id:enquire.data.id,status:'Contacted'})).status,200);
+  assert.equal((await post('admissions',{action:'review',id:enquire.data.id,status:'Closed'})).status,400);
   const pgSection=all.sections.find(r=>r.grade==='PG'&&r.code==='A');
   const enrol=await post('registrar',{action:'student',enquiryId:enquire.data.id,sectionId:pgSection.id,roll:1,
     name:'School Applicant',email:'example@fixture.test',mobile:'+919000001234',guardianName:'Demo Guardian',guardianMobile:'+919000001234',admissionDate:date,
@@ -162,7 +203,7 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
   const applicant=(await call('workspace','registrar')).data.enquiries.find(q=>q.id===enquire.data.id);
   assert.equal(applicant.status,'Admitted');
   assert.equal(applicant.student_id,enrol.data.id);
-  assert.equal((await post('registrar',{action:'review',id:enquire.data.id,status:'Closed'})).status,409);
+  assert.equal((await post('registrar',{action:'review',id:enquire.data.id,status:'Closed',note:'Duplicate inquiry'})).status,409);
   const earlier=a.year.slice(0,4)+'-04-15';
   assert.ok(!(await call('classes/'+pgSection.id+'?date='+earlier,'registrar')).data.roster.some(r=>r.id===enrol.data.id));
   const futureStart=Number(a.year.slice(0,4))+1;
@@ -183,14 +224,25 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
   assert.equal((await call('documents/'+uploaded.data.id,'parent')).status,403);
   assert.equal((await call('documents/'+uploaded.data.id,'registrar',undefined,otherCampus)).status,403);
 
-  const copy=await post('registrar',{action:'library-open',studentId:enrol.data.id,reference:'COPY-09',label:'Reading primer',
+  const copy=await post('librarian',{action:'library-open',studentId:enrol.data.id,reference:'COPY-09',label:'Reading primer',
     startedOn:date,dueOn:a.year.slice(0,4)+'-06-30'});
   assert.equal(copy.status,200,JSON.stringify(copy.data));
   assert.equal((await post('registrar',{action:'library-open',studentId:enrol.data.id,reference:'copy-09',label:'Duplicate',
     startedOn:date,dueOn:date})).status,409);
-  const route=await post('registrar',{action:'transport-open',studentId:enrol.data.id,reference:'RT-2',label:'North stop',startedOn:date});
+  const transport={action:'transport-open',studentId:enrol.data.id,reference:'RT-2',label:'North stop',startedOn:date};
+  assert.equal((await post('librarian',transport)).status,403);
+  const route=await post('transport',transport);
   assert.equal(route.status,200);
   assert.equal((await call('students/'+enrol.data.id,'registrar')).data.services.length,2);
+  const libraryView=(await call('students/'+enrol.data.id,'librarian')).data;
+  assert.deepEqual(libraryView.services.map(s=>s.service),['library']);
+  assert.equal(libraryView.student.guardian_mobile,null);
+  assert.deepEqual(libraryView.invoices,[]);
+  assert.deepEqual(libraryView.documents,[]);
+  assert.deepEqual((await call('students/'+enrol.data.id,'transport')).data.services.map(s=>s.service),['transport']);
+  assert.equal((await toggle('librarian','library',false)).status,200);
+  assert.equal((await call('students/'+enrol.data.id,'librarian')).status,403);
+  assert.equal((await toggle('librarian','library',true)).status,200);
   assert.equal((await call('reports','registrar')).data.services.find(s=>s.service==='library').active,1);
   assert.equal((await call('reports','parent')).status,403);
   assert.equal((await post('registrar',{action:'library-close',studentId:enrol.data.id,id:copy.data.id,closedOn:date})).status,200);
@@ -302,6 +354,16 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
   }
   assert.equal((await post('registrar',{action:'parent',studentId:'AST-24041',accountId:principals.parent.id,grant:false})).status,200);
   assert.equal((await call('students/AST-24041','parent')).status,404);
+  assert.equal((await post('registrar',{...studentGrant,grant:false})).status,200);
+  assert.equal((await call('students/AST-24041','student')).status,404);
+  const yearSetup={action:'year-setup',year:futureYear,codes:'A, B'};
+  assert.equal((await post('faculty',yearSetup)).status,403);
+  assert.equal((await post('registrar',{...yearSetup,codes:'A, a'})).status,400);
+  assert.equal((await post('registrar',yearSetup)).status,200);
+  assert.equal((await post('registrar',yearSetup)).status,200);
+  const configured=(await call('workspace','registrar')).data.sections.filter(s=>s.year===futureYear);
+  assert.equal(configured.length,32);
+  assert.deepEqual(configured.filter(s=>s.grade==='9'&&s.code==='A').map(s=>s.id),[future.data.id]);
   assert.equal((await post('registrar',{action:'teacher',sectionId:a.id,accountId:principals.faculty.id,grant:false})).status,200);
   assert.equal((await call('classes/'+a.id,'faculty')).status,404);
 });

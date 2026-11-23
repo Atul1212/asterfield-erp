@@ -1,6 +1,6 @@
 # School ERP connection audit
 
-Scope: the local SQLite school demonstration on port 4181, the PostgreSQL school preview on port 4182, and the earlier college demo modules. The hosted school API has a separate data model and uses campus memberships. Live Render, institutional identity and production data were outside this verification run.
+Scope: the unified local portal on port 4181, its PostgreSQL School workspace, the archived SQLite desks and the hosted school HTTP handlers. Live Render identity, live data and staff acceptance require separate verification.
 
 | Connection | Verification | Result |
 |---|---|---|
@@ -14,11 +14,24 @@ Scope: the local SQLite school demonstration on port 4181, the PostgreSQL school
 | Faculty joining record → account → assigned class | Create linked profile, read own profile, try another employee ID | Own record and assigned classes shown. Cross-profile access and internal joining notes are restricted. |
 | Department settings → enabled modules | Disable Attendance or Fees, try API direct, restore | Hidden data and denied write paths return when toggled back on. Classroom and child links still apply. |
 | Local school workflows | Local login and enquiry to placement, attendance, subject, period and mark test | SQLite compatibility demo remains independently linked. Tests do not imply parity with the PostgreSQL role preview. |
-| Remaining legacy modules | Review their registered source and smoke-test record links | 23 demo registers still have their own demo dependencies. Library, transport, reports, alumni and other legacy desks have no migration bridge into the PostgreSQL school profile. |
+| Remaining legacy modules | Review their registered source and smoke-test record links | Library, transport and school reports use the PostgreSQL record. Legacy desks such as HR/payroll, procurement, hostel and alumni still have separate datasets. |
+
+## Daily school operations checkpoint
+
+| Owner | Workflow and acceptance condition |
+|---|---|
+| Registrar | Create PG–12 sections from approved year and section codes. Existing sections retain their IDs. Confirm class, roll and admission date before creating the student. |
+| Identity administrator and registrar | Provision actual campus memberships with the institutional identity provider. Link existing accounts from class and student screens. Verify teacher scope, parent-child links, and the student's one-to-one login. Confirm a disabled role module stays disabled in its departments. |
+| Class teacher | Load a dated roster, mark all students, then save. Reload after a concurrent edit. Changes to saved marks require a reason and store the previous and new values with the actor. |
+| Academic registrar | Review saved draft scores, publish with a reason and verify a parent and student can see them. Reopen with a reason before changing published scores. Existing results with marks retain visibility during migration. |
+| Admissions desk | Review and contact applicants using its own campus role. Record a reason before closing an enquiry. Registrar retains final placement and admission approval. |
+| Library and transport desks | Open and close assignments using the linked student name and section. Each desk sees its own service records. Neither desk receives fees, guardian contacts, grades or documents. |
+| Accounts | Compare issued invoices, receipts, reconciliations and refunds to the opening balance and bank records. Sign off the paise totals before enabling collection. |
+| Infrastructure and school owner | Apply migrations and runtime grants, restore the backup into an isolated database, and run the workflows on Render with actual school accounts. Verify operating hours, expected traffic and rollback with the hosting team. |
 
 ## Remaining production work
 
-The PostgreSQL School workspace now records effective-dated section transfers and promotions, links library and transport records to the student, stores restricted PDF attachments, and supports bank statement matching and refund recording. A synthetic PostgreSQL 16 trial verified these relationships and restored new workflow records from a backup. Legacy-only office desks still need approved mapping to real school data. Automated provider settlement/refund execution, the production database migration, institutional OIDC configuration and school staff acceptance remain rollout dependencies. See [School ERP rollout](SCHOOL-ERP.md#production-rollout).
+The PostgreSQL School workspace now records effective-dated section transfers and promotions, links library and transport records to the student, stores restricted PDF attachments, and supports bank statement matching and refund recording. A synthetic PostgreSQL 16 trial verified these relationships and restored workflow records from a backup. The release still needs a production database restore rehearsal with school data, institutional sign-in, reviewed student and staff links, and staff acceptance. Timetable teachers and rooms still use labels. Formal withdrawal and graduation workflows, legacy-only offices such as HR/payroll and hostel, and automated provider settlement/refund execution are outside the verified school rollout. See [School ERP rollout](SCHOOL-ERP.md#production-rollout).
 
 ## Repeat the verification
 

@@ -1,18 +1,26 @@
 export const moduleCatalog={
   classes:'Classes and timetable',attendance:'Attendance',assessments:'Assessments and marks',
-  admissions:'Admissions', 'student-records':'Student records', fees:'Fees and receipts','access-links':'Teacher and parent assignments',
+  admissions:'Admissions', 'student-records':'Student records', fees:'Fees and receipts','access-links':'Teacher, parent and student assignments',
   'faculty-records':'Faculty profiles',library:'Library loans',transport:'Transport assignments',reports:'School reports',documents:'School documents'
 };
 const modulesByRole={
   registrar:Object.keys(moduleCatalog),
   faculty:['classes','attendance','assessments','faculty-records'],
   accounts:['student-records','fees'],
-  parent:['student-records','classes','attendance','assessments','fees']
+  parent:['student-records','classes','attendance','assessments','fees'],
+  student:['student-records','classes','attendance','assessments','fees'],
+  admissions:['admissions'],
+  librarian:['student-records','library'],
+  transport:['student-records','transport']
 };
+export const schoolRoles=Object.keys(modulesByRole);
+export const serviceRoles={library:'librarian',transport:'transport'};
 const commandModules={
   section:['classes'],teacher:['access-links','classes'],parent:['access-links','student-records'],review:['admissions'],student:['student-records','classes'],
+  'year-setup':['classes'],'student-access':['access-links','student-records'],
   attendance:['classes','attendance'],subject:['classes'],period:['classes'],
   assessment:['classes','assessments'],marks:['classes','assessments'],
+  'publish-assessment':['classes','assessments'],'reopen-assessment':['classes','assessments'],
   transfer:['classes','student-records'],promotion:['classes','student-records'],
   'library-open':['library','student-records'],'library-close':['library','student-records'],
   'transport-open':['transport','student-records'],'transport-close':['transport','student-records'],
@@ -27,8 +35,8 @@ const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 export async function modulePermissions(db,{campus,actor,roles}){
   const settings=await query(db,`SELECT d.role,p.module,p.enabled FROM erp_school.department d
     LEFT JOIN erp_school.department_module p ON p.campus_id=d.campus_id AND p.department_id=d.id
-    WHERE d.campus_id=$1 AND d.role=ANY($3::text[]) AND d.id=COALESCE(
-      (SELECT x.department_id FROM erp_school.department_member x WHERE x.campus_id=d.campus_id AND x.account_id=$2 AND x.role=d.role),d.role)`,
+    WHERE d.campus_id=$1 AND d.role=ANY($3::text[]) AND (d.id=d.role OR d.id=(
+      SELECT x.department_id FROM erp_school.department_member x WHERE x.campus_id=d.campus_id AND x.account_id=$2 AND x.role=d.role))`,
   [campus,actor,roles]);
   return Object.fromEntries(Object.keys(moduleCatalog).map(module=>[module,roles.filter(role=>
     modulesByRole[role]?.includes(module)&&!settings.some(r=>r.role===role&&r.module===module&&r.enabled===false))]));
@@ -50,9 +58,11 @@ export async function moduleAdmin(db,context){
   const assignments=await query(db,`SELECT m.account_id,m.role,a.subject,COALESCE(d.department_id,m.role) AS department_id
     FROM erp_identity.membership m JOIN erp_identity.account a ON a.id=m.account_id AND a.active
     LEFT JOIN erp_school.department_member d ON d.campus_id=m.campus_id AND d.account_id=m.account_id AND d.role=m.role
-    WHERE m.campus_id=$1 AND m.active AND m.role IN ('registrar','faculty','accounts','parent') ORDER BY m.role,a.subject`,args);
+    WHERE m.campus_id=$1 AND m.active AND m.role=ANY($2::text[]) ORDER BY m.role,a.subject`,[context.campus,schoolRoles]);
+  const baseline=new Map(departments.filter(d=>d.id===d.role).map(d=>[d.role,d.settings]));
   return {departments:departments.map(d=>({id:d.id,name:d.name,role:d.role,
-    modules:modulesByRole[d.role].map(id=>({id,label:moduleCatalog[id],enabled:d.settings[id]!==false}))})),
+    modules:modulesByRole[d.role].map(id=>({id,label:moduleCatalog[id],enabled:d.settings[id]!==false,
+      baselineBlocked:d.id!==d.role&&baseline.get(d.role)?.[id]===false}))})),
   assignments,roles:Object.keys(modulesByRole)};
 }
 

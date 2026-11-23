@@ -6,7 +6,8 @@ import {capabilities} from '../../local-access.mjs';
 
 const key=()=>randomBytes(24).toString('hex');
 const cookie=(token,age)=>'__Host-erp-session='+token+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+age;
-const displayRoles={registrar:'School Admin',faculty:'Teacher',parent:'Parent',accounts:'Accounts'};
+const displayRoles={registrar:'School Admin',faculty:'Teacher',parent:'Parent',accounts:'Accounts',student:'Student',
+  admissions:'Admissions Desk',librarian:'Library Desk',transport:'Transport Desk'};
 export function schoolLocalBridge({pool,issuer,institution,campus,credentials}){
   const ids=new Map(credentials.map(row=>[row.username,row]));
   const byId=new Map(credentials.map(row=>[row.accountId,row]));

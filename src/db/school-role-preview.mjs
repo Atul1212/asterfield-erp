@@ -6,6 +6,7 @@ import pg from 'pg';
 import {migrate} from './migrate.mjs';
 import {createApp} from '../../server.mjs';
 import {schoolLocalBridge} from './school-local-bridge.mjs';
+import {classes} from '../../public/school-catalog.mjs';
 
 if(process.env.NODE_ENV==='production'||process.env.RENDER==='true')throw Error('Use the hosted OIDC entry point.');
 const database=new URL(process.env.DATABASE_URL??'');
@@ -24,7 +25,11 @@ const profiles=[
   ['TCH10002','faculty','Teacher · Class 8 B'],
   ['PAR10001','parent','Parent · Isha Rao'],
   ['PAR10002','parent','Parent · Omar Sen'],
-  ['ACC10001','accounts','Accounts officer']
+  ['ACC10001','accounts','Accounts officer'],
+  ['STU10001','student','Student · Isha Rao'],
+  ['ENQ10001','admissions','Admissions desk'],
+  ['LIB10001','librarian','Library desk'],
+  ['TRN10001','transport','Transport desk']
 ];
 const previewPasswords=JSON.parse(process.env.ASTERFIELD_DEMO_PASSWORDS??'{}');
 if(Object.values(previewPasswords).some(value=>typeof value!=='string'||value.length<16||value.length>128))
@@ -47,6 +52,9 @@ async function provision(){
     if(!campus)campus=(await single("INSERT INTO erp_identity.campus(institution_id,name) VALUES($1,'Demo Campus') RETURNING id",[institution])).id;
     await db.query('INSERT INTO erp_school.workspace(campus_id) VALUES($1) ON CONFLICT DO NOTHING',[campus]);
     for(const code of ['A','B'])await db.query("INSERT INTO erp_school.section VALUES($1,$2,$3,'8',$4) ON CONFLICT DO NOTHING",[campus,'DEMO-8'+code,year,code]);
+    await db.query(`INSERT INTO erp_school.section(campus_id,id,year,grade,code)
+      SELECT $1,'DEMO-'||$2||'-'||grade||'-A',$2,grade,'A' FROM unnest($3::text[]) grades(grade)
+      ON CONFLICT DO NOTHING`,[campus,year,classes.map(([grade])=>grade)]);
     for(const [id,name,section,roll] of students){
       await db.query(`INSERT INTO erp_school.student(campus_id,id,name,email,mobile,status,guardian_name,guardian_mobile,admission_date)
         VALUES($1,$2,$3,$4,'+919000000000','Enrolled','Demo Guardian','+919000000000',$5) ON CONFLICT DO NOTHING`,
@@ -67,7 +75,7 @@ async function provision(){
       await db.query('INSERT INTO erp_school.subject VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING',[campus,s,'MATH-'+code,'MATH','Mathematics']);
       await db.query('INSERT INTO erp_school.period VALUES($1,$2,$3,1,$4,$5,$6,$7) ON CONFLICT DO NOTHING',
         [campus,'MATH-'+code,'PER-'+code,'09:00','09:45','Demo Teacher '+code,'Room 8'+code]);
-      await db.query('INSERT INTO erp_school.assessment VALUES($1,$2,$3,$4,$5,20) ON CONFLICT DO NOTHING',
+      await db.query('INSERT INTO erp_school.assessment VALUES($1,$2,$3,$4,$5,20,NULL,now()) ON CONFLICT DO NOTHING',
         [campus,'MATH-'+code,'QUIZ-'+code,'Term 1','Unit test']);
     }
     for(const [student,,section,roll] of students){
@@ -102,6 +110,7 @@ async function provision(){
             employeeIdProof:'Verified',qualificationProof:'Verified',experienceProof:'Submitted',backgroundCheck:'Pending'})]);
       }
       if(created&&role==='parent')await db.query('INSERT INTO erp_school.parent_child VALUES($1,$2,$3)',[campus,username.endsWith('1')?'AST-24041':'AST-24068',id]);
+      if(created&&role==='student')await db.query('INSERT INTO erp_school.student_account VALUES($1,$2,$3)',[campus,'AST-24041',id]);
       credentials.push({username,accountId:id,role,label,password:previewPasswords[username]??randomBytes(16).toString('base64url')});
     }
     await db.query('COMMIT');
@@ -147,6 +156,13 @@ async function verify(account){
       [campus,account.accountId]);
     if(modules['student-records'].includes('parent')?students.length!==linked.length||students.some(s=>!linked.some(a=>a.id===s.id)):students.length!==0)
       throw Error('Parent scoping verification failed.');
+  }
+  if(account.role==='student'){
+    const {rows:linked}=await pool.query('SELECT student_id AS id FROM erp_school.student_account WHERE campus_id=$1 AND account_id=$2',
+      [campus,account.accountId]);
+    const expected=modules['student-records'].includes('student')?linked:[];
+    if(students.length!==expected.length||students.some(s=>!expected.some(a=>a.id===s.id)))
+      throw Error('Student scoping verification failed.');
   }
   await post('logout',{},headers);
 }
