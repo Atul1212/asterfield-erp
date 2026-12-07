@@ -7,7 +7,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "node --disable-warning=ExperimentalWarning server.mjs",
+    "dev": "node --disable-warning=ExperimentalWarning src/db/ai-studio-preview.mjs",
+    "dev:local": "node --disable-warning=ExperimentalWarning server.mjs",
     "dev:access": "node --disable-warning=ExperimentalWarning server.mjs --local-access",
     "test": "node --disable-warning=ExperimentalWarning --test tests/*.test.mjs",
     "start": "node production/start.mjs",
@@ -15,10 +16,8 @@
     "dev:school": "node --disable-warning=ExperimentalWarning src/db/school-role-preview.mjs"
   },
   "dependencies": {
+    "@electric-sql/pglite": "0.5.17",
     "openid-client": "6.9.1",
     "pg": "8.23.1"
-  },
-  "devDependencies": {
-    "@electric-sql/pglite": "0.5.17"
   }
 }

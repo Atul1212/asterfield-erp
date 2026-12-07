@@ -12,7 +12,7 @@ Install Node.js 24.12 or a newer 24.x release. In this folder:
 
 ```bash
 node --version
-npm run dev
+npm run dev:local
 ```
 
 Open http://127.0.0.1:4173 for the college site or http://127.0.0.1:4173/portal for the portal. No package install is needed. Use Ctrl+C to stop the server. Use a different port by setting the PORT environment variable before starting.
@@ -43,3 +43,6 @@ Run `npm test` for the integration checks. The tests use a separate temporary da
 Source is arranged for a Git repository. The package includes the project files and docs. SQLite data and temporary reports are ignored. Connect the remote only when ready to share the project.
 
 The [database workspace runbook](docs/DATABASE-WORKSPACES.md) covers all 23 module desks, local and hosted setup, approvals and verification.
+## Google AI Studio preview
+
+Import the `ai-studio-preview` branch and follow the [AI Studio setup guide](docs/AI-STUDIO-PREVIEW.md). On this branch, `npm run dev` starts the isolated preview. `npm run dev:local`, `npm run dev:access`, `npm run dev:school` and the production `npm start` retain their separate uses.

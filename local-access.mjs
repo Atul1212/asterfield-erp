@@ -47,9 +47,9 @@ const username=value=>typeof value==='string'?value.trim().toLowerCase():'';
 const validName=value=>/^[a-z0-9][a-z0-9._-]{2,39}$/.test(value);
 const validPassword=value=>typeof value==='string'&&value.length>=12&&value.length<=128;
 const fail=(status,message)=>{throw Object.assign(Error(message),{status});};
-const cookie=(value,age)=>`asterfield_local=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}`;
+export const localCookie=(value,age,cloudPreview=false)=>`asterfield_local=${value}; Path=/; HttpOnly; ${cloudPreview?'Secure; SameSite=None; Partitioned':'SameSite=Strict'}; Max-Age=${age}`;
 
-export function createLocalAccess(filename, bootstrapPassword){
+export function createLocalAccess(filename, bootstrapPassword,{cloudPreview=false,initDemo}={}){
   const db=new DatabaseSync(filename);
   function allocate(series){
     if(typeof series!=='string')fail(400,'Select an available ID series.');
@@ -148,6 +148,8 @@ export function createLocalAccess(filename, bootstrapPassword){
   const hasStaffAccess=id=>rolesFor(id).some(row=>JSON.parse(row.permissions).includes('hr.self'));
   const faculty=createFacultyHr(db,atomic,office);
   const docs=createPersonDocuments(db,atomic);
+  if(initDemo)initDemo({studentLedger,faculty,docs,office,actor:db.prepare('SELECT id FROM users WHERE super=1').get().id});
+  const cookie=(value,age)=>localCookie(value,age,cloudPreview);
   function authorizeOffice(current,module,body,actor){
     if(module!=='14'||body.action!=='document')return;
     const previous=current.documents['14'].find(row=>row.id===body.id);

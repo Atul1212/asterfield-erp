@@ -33,9 +33,11 @@ async function input(req,limit=16_384) {
   return value;
 }
 
-export function createApp(filename,{accessFile,bootstrapPassword,schoolPreview}={}) {
-  if (process.env.NODE_ENV==='production') throw new Error('Use npm start for the production ERP entry point.');
-  const access=accessFile?createLocalAccess(accessFile,bootstrapPassword):null;
+export function createApp(filename,{accessFile,bootstrapPassword,schoolPreview,cloudPreview}={}) {
+  if (process.env.NODE_ENV==='production'&&!cloudPreview) throw new Error('Use npm start for the production ERP entry point.');
+  const access=accessFile?createLocalAccess(accessFile,bootstrapPassword,{
+    cloudPreview:!!cloudPreview,initDemo:cloudPreview?.initDemo
+  }):null;
   const db=createDatabase(filename);
   const sessions=new Map(), updates=new Set();
   function notifyAdmissions(){
@@ -44,14 +46,22 @@ export function createApp(filename,{accessFile,bootstrapPassword,schoolPreview}=
   const server=createServer(async(req,res)=>{
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','same-origin');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    const ancestors=cloudPreview?"'self' https://aistudio.google.com":"'none'";
+    res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors "+ancestors+"; base-uri 'none'; form-action 'self'");
     const send=(status,payload,headers={})=>{
       res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});
       res.end(JSON.stringify(payload));
     };
     try {
-      const base=new URL('http://'+req.headers.host);
-      if(!allowedHosts.has(base.hostname)) return send(403,{error:'Open the demo from localhost.'});
+      const host=req.headers.host;
+      if(typeof host!=='string'||!/^(?:[A-Za-z0-9.-]+|\[::1\])(?::\d{1,5})?$/.test(host))return send(400,{error:'Invalid request host.'});
+      let base=new URL('http://'+host);
+      const loopback=allowedHosts.has(base.hostname);
+      if(!cloudPreview&&!loopback) return send(403,{error:'Open the demo from localhost.'});
+      if(cloudPreview?.origin&&(!loopback&&base.host!==cloudPreview.origin.host))
+        return send(403,{error:'Open the configured preview origin.'});
+      if(cloudPreview?.origin)base=cloudPreview.origin;
+      else if(cloudPreview&&!loopback)base.protocol='https:';
       const pathname=new URL(req.url,base).pathname;
       const method=req.method;
       const token=(req.headers.cookie||'').match(/(?:^|;\s*)asterfield_demo=([a-f0-9]{48})(?:;|$)/)?.[1];
@@ -64,7 +74,8 @@ export function createApp(filename,{accessFile,bootstrapPassword,schoolPreview}=
         return !!me&&!me.mustChange&&me.permissions.includes(key);
       };
       if (pathname.startsWith('/api/')) {
-        if (!['GET','HEAD'].includes(method) && req.headers.origin && req.headers.origin!==base.origin) return send(403,{error:'Cross-origin request denied.'});
+        if (!['GET','HEAD'].includes(method)&&(cloudPreview||req.headers.origin)&&req.headers.origin!==base.origin)
+          return send(403,{error:'Cross-origin request denied.'});
         let requestBody;
         const readInput=()=>requestBody??=input(req,pathname==='/api/access/person-documents'&&method==='POST'?documentRequestLimit:undefined);
         if(schoolPreview&&await schoolPreview({req,res,pathname,url:new URL(req.url,base),origin:base,send,

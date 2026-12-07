@@ -2,13 +2,14 @@ import {randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
 import {identityStore} from '../../production/identity.mjs';
 import {schoolStore} from '../../production/school-store.mjs';
 import {serveSchoolApi} from '../../production/school-api.mjs';
-import {capabilities} from '../../local-access.mjs';
+import {capabilities,localCookie} from '../../local-access.mjs';
 
 const key=()=>randomBytes(24).toString('hex');
-const cookie=(token,age)=>'__Host-erp-session='+token+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+age;
 const displayRoles={registrar:'School Admin',faculty:'Teacher',parent:'Parent',accounts:'Accounts',student:'Student',
   admissions:'Admissions Desk',librarian:'Library Desk',transport:'Transport Desk',payroll:'Payroll Desk'};
-export function schoolLocalBridge({pool,issuer,institution,campus,credentials}){
+export function schoolLocalBridge({pool,issuer,institution,campus,credentials,cloudPreview=false}){
+  const cookie=(token,age)=>'__Host-erp-session='+token+'; Path=/; Secure; HttpOnly; '+
+    (cloudPreview?'SameSite=None; Partitioned':'SameSite=Lax')+'; Max-Age='+age;
   const ids=new Map(credentials.map(row=>[row.username,row]));
   const byId=new Map(credentials.map(row=>[row.accountId,row]));
   const hashes=new Map(credentials.map(({username,password})=>{
@@ -69,7 +70,7 @@ export function schoolLocalBridge({pool,issuer,institution,campus,credentials}){
       attempts.delete(body.challenge);
       const token=await store.openSession(issuer,attempt.name,session);
       if(!token){send(403,{error:'This school account has no active membership.'});return true}
-      send(200,{school:true},{'Set-Cookie':[cookie(token,28800),'asterfield_local=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0']});
+      send(200,{school:true},{'Set-Cookie':[cookie(token,28800),localCookie('',0,cloudPreview)]});
       return true;
     }
     if(pathname==='/api/access/logout'&&req.method==='POST'&&session){
