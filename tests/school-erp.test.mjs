@@ -39,7 +39,7 @@ test('school enquiry becomes a placed student and section work appears in the pr
   const date=schoolYear().slice(0,4)+'-04-15';
   const roster=await call(a+'school-attendance?section='+section.id+'&date='+date);
   assert.deepEqual(roster.data.records.map(r=>r.id),[pupil.data.id]);
-  assert.equal((await call(a+'school-attendance','POST',{sectionId:section.id,date,records:[{studentId:pupil.data.id,status:'Late'}]})).status,200);
+  assert.equal((await call(a+'school-attendance','POST',{sectionId:section.id,date,revision:roster.data.revision,records:[{studentId:pupil.data.id,status:'Late'}]})).status,200);
 
   const academics=body=>call(a+'school-academics','POST',{...body,sectionId:section.id});
   assert.equal((await academics({action:'subject',code:'MAT',title:'Mathematics'})).status,200);

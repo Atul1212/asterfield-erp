@@ -18,7 +18,7 @@ const detail=document.querySelector('#detail-dialog');
 const enquiry=document.querySelector('#enquiry-dialog');
 const hostedPublic=document.body.hasAttribute('data-hosted-public');
 let hostedAdmissions=false;
-try{hostedAdmissions=(await api('/api/school/admissions')).enabled===true}catch{}
+if(hostedPublic)try{hostedAdmissions=(await api('/api/school/admissions')).enabled===true}catch{}
 if(hostedPublic){
   const share=document.querySelector('#footer-share');
   const homepage=encodeURIComponent(new URL('/',location.origin).href);

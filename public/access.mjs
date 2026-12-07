@@ -12,12 +12,15 @@ import {shell,loginShell} from './campus-shell.mjs';
 import {mountSchool,unmountSchool} from './hosted-school.mjs';
 import {classLabel} from './school-catalog.mjs';
 import {classWorkspace} from './school-console.mjs';
+import {facultyDirectory,facultyDetail} from './faculty-console.mjs';
+import {documentPanel,documentsUrl} from './person-documents.mjs';
 
 const view=document.querySelector('#access-view');
 const status=document.querySelector('#access-status');
 let user=null,catalog={},mode='login',challenge,management,section='overview',snapshotData,week='current',renderVersion=0,stamp=new Date().toISOString().slice(0,10);
 wireOverview(view,()=>snapshotData.snapshot,value=>{week=value;});
 let workRepo,workAccount,railCatalog,previousRailRoute,schoolSection='',admissionDraft;
+let hrMonth='';
 let railState={showTree:true,openGroups:new Set(['grid'])};
 const titles={login:'Sign in',signup:'Request an account',forgot:'Forgot password',verify:'Verify your OTP',password:'Change password'};
 const nameField='<label>Username<input class="control" name="username" required minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{2,39}" title="Start with a letter or digit. Use 3 to 40 letters, digits, dots, underscores or hyphens." autocomplete="username"></label>';
@@ -64,6 +67,12 @@ function accessConsole(){
     ${account.super?'':`
     <form data-op="assign" data-id="${account.id}"><fieldset><legend>Assigned roles</legend>
     ${tiles(management.roles.map(role=>[role.id,role.name]),account.roleIds)||'<p>Create a role before assigning permissions.</p>'}</fieldset>${button('Save roles','outline')}</form>
+    <details class="feature-details"><summary>Student and class access</summary><form data-op="record-scope" data-id="${account.id}">
+    <label>Linked students<select class="control" multiple name="studentIds">
+    ${management.recordChoices.students.map(s=>option(s.id,s.name+' · '+s.id,account.studentIds.includes(s.id))).join('')}</select></label>
+    <label>Assigned classes<select class="control" multiple name="sectionIds">
+    ${management.recordChoices.sections.map(s=>option(s.id,classLabel(s.grade)+' · '+s.section+' · '+s.year+' · '+s.campus,
+      account.sectionIds.includes(s.id))).join('')}</select></label>${button('Save record access','outline')}</form></details>
     <div class="access-actions"><button class="button outline" data-op="status" data-id="${account.id}" data-value="${account.status==='active'?'suspended':'active'}">${account.status==='active'?'Suspend':account.status==='pending'?'Approve account':'Reactivate'}</button>
     ${account.status==='active'?'<button class="button outline" data-op="reset" data-id="'+account.id+'">Issue temporary password</button>':''}</div>`}</details>`).join('');
   return localGraph('Account status',management.users.map(u=>({state:u.status,label:u.username})),'01')+`<div class="access-grid"><section class="panel"><h2>Roles & permissions</h2><p class="muted">Create a role for any job or team. Select the actions it should allow.</p>
@@ -99,6 +108,18 @@ function recordTable(rows,head){
 }
 async function workspace(){
   const selected=section;
+  if(selected==='student-mapping'){
+    const data=await api('/api/access/student-mapping');
+    const choose=(name,label,rows)=>`<label>${label}<select name="${name}" class="control" required><option value="">Choose a student</option>
+      ${rows.map(row=>option(row.id,row.name+' · '+row.id+(row.campus?' · '+row.campus:''))).join('')}</select></label>`;
+    return `<section class="panel"><h2>Student identity mapping</h2><p>Verify the same person against the campus admission record before linking. The original student register supplies the 4181 dashboard and modules.</p>
+      <h3>Shared IDs with different names</h3>${recordTable(data.conflicts.map(row=>`<tr><td>${esc(row.id)}</td><td>${esc(row.localName)}</td><td>${esc(row.schoolName)}</td></tr>`).join(''),['ID','Original register','School workspace'])}
+      <form data-op="student-mapping" data-action="confirm">${choose('studentId','Original register',data.students)}
+      ${choose('postgresId','School workspace',data.schools)}<label>Verification reason<input class="control" name="reason" required minlength="5" maxlength="300"></label>${button('Confirm mapping')}</form>
+      <h3>Verified links</h3>${data.mappings.map(row=>`<details><summary>${esc(row.student_id+' → '+row.postgres_id+(row.needsReview?' · Recheck names':' · Confirmed'))}</summary>
+        <p>${esc(row.reason)}</p><form data-op="student-mapping" data-action="unlink"><input type="hidden" name="studentId" value="${esc(row.student_id)}">
+        <label>Removal reason<input class="control" name="reason" required minlength="5" maxlength="300"></label>${button('Remove mapping','outline')}</form></details>`).join('')||'<p>No verified links.</p>'}</section>`;
+  }
   if(user.super&&(selected==='overview'||selected==='modules'||/^(module|sample)-/.test(selected))){
     const {snapshot,modules}=snapshotData??=await loadOfficeSnapshot();
     if(!workRepo||workAccount!==user.id){workRepo=officeWorkRepository();workAccount=user.id;}
@@ -112,7 +133,7 @@ async function workspace(){
       <div><span>Placement pending</span><strong>${pending}</strong></div>
       <div><span>Class sections</span><strong>${sections.length}</strong></div></div>
       <div class="access-actions"><a href="#school-classes">Classes and sections</a><a href="#students">Student profiles and fees</a>
-      <a href="#attendance">Class attendance</a><a href="#admissions">Admission enquiries</a></div></section>
+      <a href="#attendance">Class attendance</a><a href="#admissions">Admission enquiries</a>${user.schoolScope?'<a href="#student-mapping">Review student identity mappings</a>':''}</div></section>
       <details class="feature-details"><summary>Legacy demo charts</summary>${overview(snapshot,week,modules)}</details>`;
     }
     if(selected==='modules')return directoryScreen(modules,snapshot);
@@ -120,7 +141,7 @@ async function workspace(){
       const [id,pane='insights']=selected.slice(7).split('/');
       if(Object.hasOwn(snapshot.modules,id)&&panes.includes(pane)){
         const group=moduleGroups.find(group=>group.ids.includes(id));
-        const local={'01':['access','Manage access'],'02':['masters','Manage institution'],'03':['content','Edit website content'],'04':['admissions','Open enquiry queue'],'05':['students','Open student register'],'06':['school-classes','Open classes and sections'],'09':['attendance','Mark attendance']}[id];
+        const local={'01':['access','Manage access'],'02':['masters','Manage institution'],'03':['content','Edit website content'],'04':['admissions','Open enquiry queue'],'05':['students','Open student register'],'06':['school-classes','Open classes and sections'],'09':['attendance','Mark attendance'],'14':['faculty-hr','Open faculty management']}[id];
         return workbench({id,pane,modules,snapshot,items:await workRepo.list(id),group,local});
       }
       return directoryScreen(modules,snapshot);
@@ -128,7 +149,7 @@ async function workspace(){
     return recordScreen(selected.slice(7),modules,snapshot,readContacts());
   }
   if(user.super&&selected==='masters'){const {masters,masterHistory}=await api('/api/access/modules');return mastersConsole(masters,masterHistory);}
-  if(user.super&&selected==='students'){const data=await api('/api/access/students');return studentDirectory(data.students,data.sections,admissionDraft);}
+  if(selected==='students'){const data=await api('/api/access/students');return studentDirectory(data.students,data.sections,admissionDraft,user.super);}
   if(user.super&&selected==='school-classes'){
     const {students,sections}=await api('/api/access/students');
     const count=new Map();
@@ -145,7 +166,26 @@ async function workspace(){
     if(!section)return '<p>Section unavailable. <a href="#school-classes">Choose another section</a>.</p>';
     return classWorkspace(section,await api('/api/access/school-academics?section='+id));
   }
-  if(user.super&&selected.startsWith('student-'))return studentDetail(await api('/api/access/student/'+encodeURIComponent(selected.slice(8))));
+  if(selected.startsWith('student-')){
+    const id=selected.slice(8);
+    const [profile,documents]=await Promise.all([api('/api/access/student/'+encodeURIComponent(id)),
+      allowed('student.documents.read')?api(documentsUrl('student',id)):null]);
+    return studentDetail(profile,{canEdit:user.super,canReadFees:allowed('ledger.read'),canWriteFees:allowed('ledger.write'),
+      attachments:documents?documentPanel('student',id,documents):''});
+  }
+  if(selected==='faculty-hr'){
+    const {employees}=await api('/api/access/faculty-hr');
+    return facultyDirectory(employees,user.super);
+  }
+  if(selected.startsWith('faculty-hr/')){
+    const id=selected.slice('faculty-hr/'.length);
+    const params=new URLSearchParams({id});
+    if(hrMonth)params.set('month',hrMonth);
+    const data=await api('/api/access/faculty-hr?'+params);
+    const attachments=data.configured&&(data.policy.manage||data.policy.self)?
+      documentPanel('faculty',id,await api(documentsUrl('faculty',id))):'';
+    return facultyDetail(data,attachments);
+  }
   if(selected==='content'&&(user.super||allowed('content.read'))){const {items,history}=await api('/api/access/content');return contentConsole(items,history,user.permissions);}
   if(selected==='admissions'&&allowed('admissions.read')){
     const {records}=await api('/api/enquiries');
@@ -153,26 +193,32 @@ async function workspace(){
     const next={New:['Reviewing','Closed'],Reviewing:['Contacted','Closed'],Contacted:['Closed'],Closed:[]};
     return localGraph('Enquiries by status',records.map(r=>({state:r.status,label:r.name})),'04')+
       '<section class="panel"><h2>Admissions enquiries</h2><div class="register-filters"><label>Find applicant<input data-enquiry-search type="search" placeholder="Name, email or reference"></label><label>Status<select data-enquiry-filter><option value="">All statuses</option>'+
-      ['New','Reviewing','Contacted','Closed'].map(s=>option(s,s)).join('')+'</select></label></div><p data-enquiry-count class="muted">'+records.length+' enquiries</p>'+
+      ['New','Reviewing','Contacted','Admitted','Closed'].map(s=>option(s,s)).join('')+'</select></label></div><p data-enquiry-count class="muted">'+records.length+' enquiries</p>'+
       recordTable(records.map(record=>{
       const statuses=next[record.status]||[];
       return `<tr data-enquiry-row data-search="${esc((record.name+' '+record.email+' '+record.id).toLowerCase())}" data-status="${esc(record.status)}"><td>${esc(record.name)}<small>${esc(record.id)} · ${esc(record.email)}</small></td>
       <td>${esc(programs.find(p=>p.id===record.program_id)?.title||record.program_id)}</td><td>${esc(record.status)}</td>
       <td>${allowed('admissions.review')&&statuses.length?`<form data-op="review" data-id="${esc(record.id)}" data-value="${esc(record.status)}"><select class="control" name="status" aria-label="New status for ${esc(record.name)}">${statuses.map(value=>option(value,value)).join('')}</select><label>Review note or closure reason<input class="control" name="note" maxlength="500" placeholder="Required when closing"></label>${button('Save status','outline')}</form>`:''}
       ${user.super&&record.status==='Contacted'&&record.program_id.startsWith('school-')?`<button type="button" class="text-button" data-admit="${esc(record.id)}" data-name="${esc(record.name)}" data-email="${esc(record.email)}" data-grade="${esc(record.program_id.slice(7).toUpperCase())}">Admit to a class →</button>`:''}
+      ${user.super&&record.student_id?`<a href="#student-${esc(record.student_id)}">Open student record</a>`:''}
       <button type="button" class="text-button" data-enquiry-history="${esc(record.id)}">View history</button></td></tr>
       <tr data-enquiry-history-row="${esc(record.id)}" hidden><td colspan="4"><div role="status"></div></td></tr>`;
     }).join(''),['Applicant','Requested class','Status','Action'])+'</section>';
   }
   if(selected==='attendance'&&allowed('attendance.read')){
-    const {sections,records}=await api('/api/access/school-attendance'+(schoolSection?'?section='+encodeURIComponent(schoolSection)+'&date='+encodeURIComponent(stamp):''));
+    const {sections,records,revision,corrections}=await api('/api/access/school-attendance'+(schoolSection?'?section='+encodeURIComponent(schoolSection)+'&date='+encodeURIComponent(stamp):''));
+    const names=new Map(records.map(student=>[student.id,student.name]));
     const rows=records.map(student=>`<tr><td>${esc(student.roll)} · ${esc(student.name)}</td><td>${allowed('attendance.write')
       ?`<select class="control" required name="${esc(student.id)}" aria-label="Attendance for ${esc(student.name)}">${option('','Choose a status',!student.status)}${['Present','Absent','Late','Excused'].map(value=>option(value,value,student.status===value)).join('')}</select>`
       :esc(student.status||'Unmarked')}</td></tr>`);
     return `<section class="panel"><h2>Class attendance</h2><form data-op="attendance-date">
       <label>Class and section<select class="control" name="section" required><option value="">Choose a class section</option>${sectionOptions(sections,Number(schoolSection))}</select></label>
       <label>Date<input class="control" required type="date" name="date" value="${esc(stamp)}"></label>${button('Load roster','outline')}</form>
-      ${rows.length?`<form data-op="attendance-save">${recordTable(rows,['Roll and student','Status'])}${allowed('attendance.write')?button('Save attendance'):''}</form>`:'<p>Choose a section to load its enrolled students.</p>'}</section>`;
+      ${rows.length?`<form data-op="attendance-save" data-revision="${revision}" data-section="${esc(schoolSection)}" data-day="${esc(stamp)}">${recordTable(rows,['Roll and student','Status'])}
+      ${allowed('attendance.write')?(revision?'<label>Reason for correcting saved attendance<input class="control" name="correctionReason" maxlength="300"></label>':'')+button('Save attendance'):''}</form>`:'<p>Choose a section to load its enrolled students.</p>'}
+      ${corrections.length?'<details><summary>Correction history</summary><ul>'+corrections.map(c=>
+        '<li>'+esc(c.changed_at+' · revision '+c.revision+' · account '+c.actor_id+' · '+c.reason)+
+        '<ul>'+c.changes.map(mark=>'<li>'+esc((names.get(mark.studentId)??mark.studentId)+' · '+mark.from+' → '+mark.to)+'</li>').join('')+'</ul></li>').join('')+'</ul></details>':''}</section>`;
   }
   if(user.super){management=await api('/api/access/manage');return accessConsole();}
   return '<section class="panel"><h2>My access</h2><p>Assigned roles: '+esc(user.roles.join(', ')||'None')+'</p>'+
@@ -185,18 +231,13 @@ function readContacts(){
 }
 function currentSection(){
   const key=location.hash.slice(1);
-  if(user?.super&&user.schoolScope){
-    const legacy=key.match(/^legacy\/(module-\d{2}(?:\/(?:insights|records|work|connections))?)$/);
-    if(legacy)return legacy[1];
-    const moduleId=key.match(/^module-(\d{2})(?:\/|$)/)?.[1];
-    const schoolRoute={
-      '04':'admissions','05':'students','06':'classes','08':'classes','09':'classes','11':'classes',
-      '12':'students','13':'students','15':'library','17':'transport','22':'reports'
-    }[moduleId]??new Map([['admissions','admissions'],['students','students'],['school-classes','classes'],['attendance','classes']]).get(key);
-    if(schoolRoute)return 'school/'+schoolRoute;
-  }
+  const legacy=key.match(/^legacy\/(module-\d{2}(?:\/(?:insights|records|work|connections))?)$/);
+  if(user?.super&&legacy)return legacy[1];
+  if(key==='student-mapping')return user?.super&&user.schoolScope?key:'access';
   if(user?.schoolScope&&(/^school(?:\/[A-Za-z0-9/-]+)?$/.test(key)||user.schoolOnly))
     return /^school(?:\/[A-Za-z0-9/-]+)?$/.test(key)?key:'school';
+  if(/^faculty-hr(?:\/[A-Za-z0-9-]+)?$/.test(key)&&(user?.facultyId||user?.permissions.some(p=>p.startsWith('hr.')&&p!=='hr.self')))return key;
+  if((key==='students'||/^student-[A-Za-z0-9-]+$/.test(key))&&(allowed('ledger.read')||allowed('office.05.read')))return key;
   if(user?.super&&/^school-class-\d+$/.test(key))return key;
   if(user?.super&&(['overview','modules','masters','students','school-classes'].includes(key)||/^(?:module-\d{2}(?:\/(?:insights|records|work|connections))?|sample-[A-Za-z0-9-]+|student-[A-Za-z0-9-]+)$/.test(key)))return key;
   if(key==='access'||(key==='content'&&allowed('content.read'))||(key==='admissions'&&allowed('admissions.read'))||(key==='attendance'&&allowed('attendance.read')))return key;
@@ -330,7 +371,7 @@ view.addEventListener('click',event=>{
   perform(target,async()=>{
     if(op==='reset'&&!window.confirm('Replace the current credentials and sign out this account?'))return;
     const result=await post(op,{id:Number(target.dataset.id),status:target.dataset.value});
-    if(op==='logout'){mode='login';history.replaceState(null,'',location.pathname);week='current';}
+    if(op==='logout'){mode='login';history.replaceState(null,'',location.pathname);week='current';hrMonth='';}
     await refresh();
     notify(result.temporaryPassword?'Temporary password (shown once, valid for 24 hours): '+result.temporaryPassword:'Saved.');
   });
@@ -344,7 +385,41 @@ view.addEventListener('submit',event=>{
   perform(event.submitter??form.querySelector('button'),async()=>{
     const fields=new FormData(form),data=Object.fromEntries(fields),id=Number(form.dataset.id)||undefined;
     let message='Saved.';
-    if(op==='create-work'){
+    if(op==='person-upload'){
+      const file=fields.get('file');
+      if(!file?.size||file.size>3*1024*1024)throw Error('Choose a PDF, JPEG or PNG file up to 3 MB.');
+      const bytes=new Uint8Array(await file.arrayBuffer());
+      let binary='';
+      for(let offset=0;offset<bytes.length;offset+=16_384)binary+=String.fromCharCode(...bytes.subarray(offset,offset+16_384));
+      await api(documentsUrl(form.dataset.kind,form.dataset.owner),{method:'POST',body:{category:data.category,label:data.label,content:btoa(binary),
+        ...(form.dataset.replace?{replaceId:form.dataset.replace,revision:Number(form.dataset.revision)}:{})}});
+    }else if(op==='person-review'){
+      await post('person-document/'+encodeURIComponent(form.dataset.document),{...data,revision:Number(form.dataset.revision)});
+    }else if(op==='hr-month'){
+      hrMonth=data.month;
+    }else if(op.startsWith('hr-')){
+      const body={...data,facultyId:form.dataset.faculty};
+      if(data.revision!==undefined)body.revision=Number(data.revision);
+      if(op==='hr-profile'){
+        body.accountId=data.accountId?Number(data.accountId):null;
+        body.annualLeave=Number(data.annualLeave);
+        body.details={};
+        for(const key of Object.keys(data).filter(key=>key.startsWith('detail-'))){
+          body.details[key.slice(7)]=data[key];
+          delete body[key];
+        }
+      }
+      if(op==='hr-salary'){
+        body.requestId=crypto.randomUUID();
+        body.cancel=data.cancel==='true';
+        for(const key of ['basicInPaise','allowanceInPaise','deductionInPaise']){
+          if(data[key]===undefined)continue;
+          const [rupees,paise='']=data[key].split('.');
+          body[key]=Number(rupees)*100+Number(paise.padEnd(2,'0'));
+        }
+      }
+      await post(op,body);
+    }else if(op==='create-work'){
       const id=form.closest('[data-module-desk]').dataset.moduleDesk;
       try{checkRequest(id,data,snapshotData.snapshot);await workRepo.create(id,data);}catch(error){form.querySelector('.dialog-error').textContent=error.message;return;}
       form.closest('dialog').close();
@@ -408,12 +483,18 @@ view.addEventListener('submit',event=>{
     }
     else if(op==='roles')await post(op,{id,name:data.name,permissions:fields.getAll('selection')});
     else if(op==='assign')await post(op,{id,roleIds:fields.getAll('selection').map(Number)});
+    else if(op==='record-scope')await post(op,{id,studentIds:fields.getAll('studentIds'),sectionIds:fields.getAll('sectionIds').map(Number)});
+    else if(op==='student-mapping')await post(op,{...data,action:form.dataset.action});
     else if(op==='review')await api('/api/enquiries/'+form.dataset.id,{method:'PATCH',body:{status:data.status,expected:form.dataset.value,note:data.note}});
     else if(op==='school-section')await post(op,data);
     else if(op==='school-academics')await post(op,{...data,sectionId:Number(form.dataset.section),action:form.dataset.action,
       day:Number(data.day),maximum:Number(data.maximum),score:data.score===''?null:Number(data.score)});
     else if(op==='attendance-date'){await api('/api/access/school-attendance?section='+encodeURIComponent(data.section)+'&date='+encodeURIComponent(data.date));schoolSection=data.section;stamp=data.date;message='Roster loaded.';}
-    else if(op==='attendance-save')await post('school-attendance',{sectionId:schoolSection,date:stamp,records:Object.entries(data).map(([studentId,status])=>({studentId,status}))});
+    else if(op==='attendance-save'){
+      const {correctionReason,...marks}=data;
+      await post('school-attendance',{sectionId:form.dataset.section,date:form.dataset.day,revision:Number(form.dataset.revision),
+        reason:correctionReason,records:Object.entries(marks).map(([studentId,status])=>({studentId,status}))});
+    }
     await refresh();
     if(op!=='login'&&op!=='verify')notify(message);
   });

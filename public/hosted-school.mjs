@@ -2,7 +2,7 @@ import {api,esc} from './ui.mjs';
 import {classLabel,classes} from './school-catalog.mjs';
 import {studentGroups,facultyGroups,employmentTypes,facultyStatuses} from './school-profile-fields.mjs';
 
-let root,status,scope='',prefix='',routeOverride,controller;
+let root,status,scope='',prefix='',routeOverride,controller,payrollMonth='';
 const read=(path,query='')=>api('/api/school/'+path+scope+query);
 const dateNow=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const weekdays=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
@@ -57,7 +57,8 @@ function home(view='home'){
   if(view==='library'||view==='transport'){
     if(!workspace.modules[view].some(role=>enabled('student-records',role)))return '<h1>Access unavailable</h1>';
     return `<h1>${view==='library'?'Library loans':'Transport assignments'}</h1><section class="desk-card"><h2>Choose a student</h2>
-      ${list(workspace.students.filter(s=>s.status==='Enrolled').map(s=>`<a href="#student/${esc(s.id)}/${view}">${esc(s.name)}</a> · ${esc(placement(s))}`),
+      ${list(workspace.students.filter(s=>s.status!=='Pending').map(s=>`<a href="#student/${esc(s.id)}/${view}">${esc(s.name)}</a> · ${esc(
+        ['Withdrawn','Graduated'].includes(s.status)?s.status:placement(s))}`),
       'No enrolled students.')}</section>`;
   }
   const enrolled=list(workspace.students.map(s=>`<a href="#student/${esc(s.id)}">${esc(s.name)}</a> · ${esc(placement(s))}`),
@@ -78,6 +79,8 @@ function home(view='home'){
         field('note',q.status==='Contacted'?'Closure reason':'Review note','text','','maxlength="300"'+(q.status==='Contacted'?' required':'')),
         'Move to '+next[q.status]):''}${q.status==='Contacted'&&adminPlacement()&&enabled('admissions','registrar')?admissionForm(q):''}</details>`).join('')+'</section>':'';
   return `<h1>School workspace</h1>${registrar()?'<p><a href="#module-controls">Department module controls →</a></p>':''}
+    ${enabled('payroll')?'<p><a href="#payroll">Payroll register →</a></p>':
+      enabled('faculty-records','faculty')?'<p><a href="#payroll">My paid salary records →</a></p>':''}
     ${['library','transport'].filter(name=>workspace.modules[name].some(role=>enabled('student-records',role))).map(name=>
       '<p><a href="#'+name+'">'+(name==='library'?'Library loans':'Transport assignments')+' →</a></p>').join('')}
     ${enabled('faculty-records')?'<p><a href="#faculty">'+(registrar()?'Faculty directory and joining records':'My faculty profile')+' →</a></p>':''}<div class="student-layout">
@@ -119,7 +122,7 @@ function facultyPage({profile:p,classes,canEdit,documents}){
     ${documents?documentPanel('document-faculty','facultyId',p.id,documents):''}</div>`;
 }
 const roleName={registrar:'Administration',faculty:'Teacher',accounts:'Accounts',parent:'Parent',student:'Student',
-  admissions:'Admissions Desk',librarian:'Library Desk',transport:'Transport Desk'};
+  admissions:'Admissions Desk',librarian:'Library Desk',transport:'Transport Desk',payroll:'Payroll Desk'};
 function moduleControls({departments,assignments,roles}){
   const expanded=new Set([...root.querySelectorAll('details[data-department][open]')].map(el=>el.dataset.department));
   const cards=departments.map(dept=>{
@@ -146,7 +149,25 @@ function accessPanel(action,id,key,person,entries){
     (candidates.length?choices(candidates,true):'')+(assigned.length?choices(assigned,false):'')+
     (!entries.length?'<p>Ask identity administration to activate the matching campus role.</p>':'');
 }
-function classPage({section,roster,subjects,periods,assessments,teachers,attendanceRevision,canTakeAttendance,canAssess,canEditClass}){
+function timetableEdit(section,subjects,periods,resources){
+  const scoped=hidden('sectionId',section.id);
+  const choose=(name,label,choices,selected)=>`<label>${label}<select name="${name}" required>${options([['','Choose'],...choices],selected)}</select></label>`;
+  const periodForm=p=>form('period',scoped+(p?hidden('id',p.id)+hidden('revision',p.revision)+hidden('subjectId',p.subject_id):
+    choose('subjectId','Subject',subjects.map(s=>[s.id,s.code+' · '+s.title])))+
+    choose('day','Weekday',weekdays.map((d,i)=>[String(i+1),d]),p?String(p.day):'')+
+    field('starts','Starts','time',p?.starts.slice(0,5),'required')+field('ends','Ends','time',p?.ends.slice(0,5),'required')+
+    choose('facultyId','Assigned teacher',resources.teachers.map(t=>[t.id,t.name+' · '+t.employee_code]),p?.faculty_id)+
+    choose('roomId','Campus room',resources.rooms.map(r=>[r.id,r.code+' · '+r.name]),p?.room_id),
+    p?'Save linked period':'Add period');
+  const room=form('room',field('code','Room code','text','','required maxlength="12"')+
+    field('name','Room name','text','','required maxlength="80"'),'Create room');
+  return `<details><summary>Manage rooms</summary>${list(resources.rooms.map(r=>esc(r.code+' · '+r.name)),'No campus rooms.')}${room}</details>
+    ${subjects.length&&resources.teachers.length&&resources.rooms.length?
+      '<details><summary>Add timetable period</summary>'+periodForm()+'</details>'+periods.map(p=>
+        '<details><summary>'+esc((p.faculty_id?'Edit period':'Link legacy period')+' · '+weekdays[p.day-1]+' '+p.starts.slice(0,5)+' · '+p.subject)+'</summary>'+periodForm(p)+'</details>').join(''):
+      '<p>Add a subject and room, and link an active faculty profile to a teacher account assigned to this section.</p>'}`;
+}
+function classPage({section,roster,subjects,periods,assessments,teachers,resources,attendanceRevision,canTakeAttendance,canAssess,canEditClass}){
   const id=section.id;
   const scoped=hidden('sectionId',id);
   const subject=select('subjectId','Subject',subjects.map(s=>[s.id,s.code+' · '+s.title]),'required');
@@ -168,9 +189,8 @@ function classPage({section,roster,subjects,periods,assessments,teachers,attenda
     <section class="desk-card"><h2>${canTakeAttendance?'Attendance and roster':'Class roster'}</h2>${canTakeAttendance?`<form data-date>${field('day','Date','date',attendanceDate||dateNow(),'required')}${button('Load roster')}</form>`:''}
     ${attendance||list(roster.map(r=>esc(r.roll+' · '+r.name)),'No enrolled students.')}</section>
     <section class="desk-card"><h2>Subjects and timetable</h2>${list(subjects.map(s=>esc(s.code+' · '+s.title)),'No subjects added.')}${timetable(periods)}
-      ${canEditClass?'<details><summary>Add subject or period</summary>'+form('subject',scoped+field('code','Subject code','text','','required')+field('title','Subject name','text','','required'),'Add subject')+
-      form('period',scoped+subject+select('day','Weekday',weekdays.map((d,i)=>[i+1,d]))+field('starts','Starts','time','','required')+field('ends','Ends','time','','required')+
-      field('teacher','Teacher','text','','required')+field('room','Room','text','','required'),'Add period')+'</details>':''}</section>
+      ${canEditClass?'<details><summary>Add subject</summary>'+form('subject',scoped+field('code','Subject code','text','','required')+
+      field('title','Subject name','text','','required'),'Add subject')+'</details>'+(resources?timetableEdit(section,subjects,periods,resources):''):''}</section>
     ${canAssess?`<section class="desk-card"><h2>Assessments and marks</h2>${results||'<p>No assessments yet.</p>'}
       <details><summary>Create assessment</summary>
       ${form('assessment',scoped+subject+field('term','Term','text','','required')+field('title','Assessment title','text','','required')+
@@ -181,14 +201,14 @@ function classPage({section,roster,subjects,periods,assessments,teachers,attenda
 }
 function studentServices(student,services,serviceAccess=[]){
   return serviceAccess.map(name=>{
-    const loan=name==='library',title=loan?'Library loans':'Transport assignments',owner=hidden('studentId',student);
+    const loan=name==='library',title=loan?'Library loans':'Transport assignments',owner=hidden('studentId',student.id);
     return `<section class="desk-card" id="${name}"><h2>${title}</h2>${list(services.filter(s=>s.service===name).map(s=>
       `<strong>${esc(s.label)}</strong> · ${esc([s.reference,s.started_on,s.due_on?'Due '+s.due_on:'',s.closed_on?'Closed '+s.closed_on:'Open'].filter(Boolean).join(' · '))}
       ${s.closed_on?'':form(name+'-close',owner+hidden('id',s.id)+field('closedOn',loan?'Return date':'End date','date',dateNow(),'required'),loan?'Return copy':'End assignment')}`),'No records.')}
-      <details><summary>${loan?'Issue a copy':'Assign a route'}</summary>${form(name+'-open',owner+
+      ${student.status==='Enrolled'?'<details><summary>'+(loan?'Issue a copy':'Assign a route')+'</summary>'+form(name+'-open',owner+
       field('reference',loan?'Copy barcode':'Route or stop code','text','','required maxlength="80"')+
       field('label',loan?'Book title':'Route and stop','text','','required maxlength="120"')+
-      field('startedOn','Start date','date',dateNow(),'required')+(loan?field('dueOn','Due date','date','','required'):''),'Save assignment')}</details></section>`;
+      field('startedOn','Start date','date',dateNow(),'required')+(loan?field('dueOn','Due date','date','','required'):''),'Save assignment')+'</details>':''}</section>`;
   }).join('');
 }
 function placementApproval(student,enrolments){
@@ -199,7 +219,7 @@ function placementApproval(student,enrolments){
   return '<details><summary>Transfer to another section</summary>'+form('transfer',common,'Approve transfer')+'</details>'+
     '<details><summary>Promote to next class</summary>'+form('promotion',common,'Approve promotion')+'</details>';
 }
-function studentPage({student:s,enrolments,currentPlacement,attendance,marks,periods,invoices,services,serviceAccess,documents,access,canViewTimetable,canViewAttendance,canViewMarks,canViewFees}){
+function studentPage({student:s,enrolments,currentPlacement,exit,attendance,marks,periods,invoices,services,serviceAccess,documents,access,canViewTimetable,canViewAttendance,canViewMarks,canViewFees}){
   const fees=invoices.map(invoice=>{
     const billed=invoice.lines.reduce((n,l)=>n+BigInt(l.amount_paise)*(l.kind==='credit'?-1n:1n),0n);
     const paid=invoice.payments.reduce((n,p)=>n+BigInt(p.amount_paise)-p.refunds.reduce((a,f)=>a+BigInt(f.amount_paise),0n),0n);
@@ -223,9 +243,9 @@ function studentPage({student:s,enrolments,currentPlacement,attendance,marks,per
       form('payment',ref+amount+select('method','Payment mode',['Cash','UPI','Bank transfer','Card','Cheque'].map(v=>[v,v]))+
       field('reference','Payment reference','text','','required')+field('paidOn','Payment date','date',dateNow(),'required'),'Record payment'):''}</details>`;
   }).join('');
-  return `<h1>${esc(s.name)}</h1><p>${esc(placement(currentPlacement)+' · '+s.status)}</p><div class="student-layout">
+  return `<h1>${esc(s.name)}</h1><p>${esc(exit?exit.outcome+' · '+exit.effective_on:placement(currentPlacement)+' · '+s.status)}</p><div class="student-layout">
   ${canViewTimetable?`<section class="desk-card"><h2>Class history and timetable</h2>${list(enrolments.map(p=>esc(placement(p)+' · From '+p.starts_on+(p.ends_before?' · Until '+p.ends_before+' (exclusive)':''))),'Placement pending.')}${timetable(periods)}
-    ${adminPlacement()?placementApproval(s,enrolments):''}</section>`:''}
+    ${adminPlacement()&&s.status==='Enrolled'?placementApproval(s,enrolments):''}</section>`:''}
   ${canViewAttendance?`<section class="desk-card"><h2>Attendance</h2>${list(attendance.map(a=>esc(a.day+' · '+classLabel(a.grade)+' '+a.code+' · '+a.mark)),'No attendance recorded.')}</section>`:''}
   ${canViewMarks?`<section class="desk-card"><h2>Assessment marks</h2>${list(marks.map(m=>esc(m.year+' · '+classLabel(m.grade)+' '+m.code+' · '+m.term+' · '+m.subject+' · '+m.title+' · '+m.score+'/'+m.maximum)),'No marks recorded.')}</section>`:''}
   ${canViewFees?`<section class="desk-card"><h2>Fees and receipts</h2>${fees||'<p>No invoices.</p>'}
@@ -240,8 +260,15 @@ function studentPage({student:s,enrolments,currentPlacement,attendance,marks,per
     extraFields(studentGroups,s.admission_details??{}),'Save profile')+
     '</details></section>':''}
     ${s.admission_details?'<section class="desk-card"><h2>Admission file</h2>'+detailOverview(studentGroups,s.admission_details)+'</section>':''}
+    ${adminPlacement()&&enrolments.length?`<section class="desk-card"><h2>Withdrawal and graduation</h2>
+      ${exit?'<p>'+esc([exit.outcome,exit.effective_on,exit.reason].filter(Boolean).join(' · '))+'</p>':
+      ['Enrolled','Leave'].includes(s.status)?'<details><summary>Approve student exit</summary>'+
+      form('student-exit',hidden('studentId',s.id)+hidden('revision',s.revision)+
+      select('outcome','Outcome',[['','Choose an outcome'],['Withdrawn','Withdrawal'],['Graduated','Graduation (Class 12)']],'required')+
+      field('effectiveOn','First day off the roster','date',dateNow(),'required')+
+      field('reason','Approval reason','text','','required maxlength="300"'),'Approve exit')+'</details>':'<p>Student record is closed.</p>'}</section>`:''}
     ${enabled('documents','registrar')&&s.admission_details?documentPanel('document-student','studentId',s.id,documents):''}
-    ${studentServices(s.id,services,serviceAccess)}
+    ${studentServices(s,services,serviceAccess)}
     ${access?'<section class="desk-card"><h2>Parent access</h2>'+accessPanel('parent',s.id,'studentId','Parent',access.parents)+'</section>'+
     '<section class="desk-card"><h2>Student login</h2>'+accessPanel('student-access',s.id,'studentId','Student',access.students)+'</section>':''}</div>`;
 }
@@ -250,6 +277,37 @@ function schoolReport({asOf,year,sections,services}){
   return `<h1>School reports</h1><p>${esc(year+' · '+asOf)}</p><div class="student-layout">
     <section class="desk-card"><h2>Current enrolment by section</h2>${list(sections.map(s=>esc(classLabel(s.grade)+' '+s.code+' · '+s.enrolled)),'No active sections.')}</section>
     <section class="desk-card"><h2>Open service assignments</h2>${list(services.map(s=>esc((s.service==='library'?'Library loans':'Transport assignments')+' · '+s.active)),'No open assignments.')}</section></div>`;
+}
+
+function payrollPage({month,records,employees,canDraft,canApprove,canPay}){
+  const asRupees=value=>value===undefined?'':(Number(value)/100).toFixed(2);
+  const amount=(name,label,value,min)=>field(name,label,'number',asRupees(value),'required min="'+min+'" step="0.01"');
+  const draft=entry=>form('payroll-draft',hidden('month',month)+(entry?
+    hidden('id',entry.id)+hidden('revision',entry.revision)+hidden('facultyId',entry.faculty_id):
+    select('facultyId','Employee',[['','Choose employee'],...employees.map(e=>[e.id,e.name+' · '+e.employee_code])],'required'))+
+    amount('basicRupees','Basic salary (₹)',entry?.basic_paise,0.01)+
+    amount('allowanceRupees','Allowances (₹)',entry?.allowance_paise??0,0)+
+    amount('deductionRupees','Deductions (₹)',entry?.deduction_paise??0,0)+
+    field('memo','Calculation note','text',entry?.memo,'required maxlength="300"'),entry?'Update draft':'Save draft');
+  const items=records.map(row=>{
+    const target=hidden('id',row.id)+hidden('revision',row.revision);
+    return `<details><summary>${esc(row.employee_name+' · '+row.employee_code+' · '+(row.paid_on?'Paid':row.approved_at?'Approved':'Draft')+
+      ' · '+rupees(BigInt(row.net_paise)))}</summary>
+      <p>${esc('Basic '+rupees(BigInt(row.basic_paise))+' · Allowances '+rupees(BigInt(row.allowance_paise))+
+        ' · Deductions '+rupees(BigInt(row.deduction_paise)))}</p>
+      ${row.memo?'<p>'+esc(row.memo)+'</p>':''}
+      ${row.paid_on?'<p>'+esc('Paid '+row.paid_on+(row.payment_ref?' · '+row.payment_ref:''))+'</p>':''}
+      ${canDraft&&!row.approved_at?draft(row):''}
+      ${canApprove&&!row.approved_at&&!row.own_draft?form('payroll-approve',target,'Approve payroll entry'):''}
+      ${canPay&&row.approved_at&&!row.paid_on&&!row.own_draft&&!row.own_approval?form('payroll-paid',target+
+        field('paidOn','Bank payment date','date',dateNow(),'required')+
+        field('paymentRef','Bank payment reference','text','','required maxlength="100"'),'Record completed payment'):''}</details>`;
+  }).join('');
+  return `<h1>${canDraft||canApprove||canPay?'Payroll register':'My paid salary records'}</h1>
+    <form data-payroll-month>${field('month','Payroll month','month',month,'required')}${button('Load month')}</form>
+    <div class="student-layout"><section class="desk-card"><h2>Salary entries</h2>${items||'<p>No entries for this month.</p>'}</section>
+    ${canDraft?'<section class="desk-card"><h2>Prepare salary</h2><p>Enter the approved salary components and deductions from the payroll worksheet.</p>'+
+      (employees.length?draft():'<p>No eligible employees for this month.</p>')+'</section>':''}</div>`;
 }
 
 async function render(){
@@ -263,7 +321,8 @@ async function render(){
       kind==='student'&&id?studentPage(await read('students/'+encodeURIComponent(id))):
       kind==='faculty'?id?facultyPage(await read('faculty/'+encodeURIComponent(id))):facultyIndex(await read('faculty')):
       kind==='module-controls'?moduleControls(await read('module-controls')):
-      kind==='reports'?schoolReport(await read('reports')):home(kind||'home');
+      kind==='reports'?schoolReport(await read('reports')):
+      kind==='payroll'?payrollPage(await read('payroll',payrollMonth?'&month='+encodeURIComponent(payrollMonth):'')):home(kind||'home');
     if(version===ticket){
       root.innerHTML=markup;
       if(prefix)for(const link of root.querySelectorAll('a[href^="#"]'))link.setAttribute('href','#'+prefix+link.getAttribute('href').slice(1));
@@ -282,6 +341,7 @@ async function submitSchool(e){
   const form=e.target;
   const input=Object.fromEntries(new FormData(form));
   if(form.hasAttribute('data-date')){attendanceDate=input.day;status.textContent='';await render();return}
+  if(form.hasAttribute('data-payroll-month')){payrollMonth=input.month;status.textContent='';await render();return}
   const action=form.dataset.command;
   const button=form.querySelector('button[type=submit]');
   button.disabled=true;
@@ -291,6 +351,10 @@ async function submitSchool(e){
     if(input.grant!==undefined)input.grant=input.grant==='true';
     if(input.enabled!==undefined)input.enabled=input.enabled==='true';
     if(input.rupees)input.amountPaise=parsePaise(input.rupees);
+    if(action==='payroll-draft')for(const part of ['basic','allowance','deduction']){
+      input[part+'Paise']=parsePaise(input[part+'Rupees']);
+      delete input[part+'Rupees'];
+    }
     const documentUpload=action==='document-student'||action==='document-faculty';
     if(documentUpload){
       if(!input.file?.size||input.file.size>2097152)throw Error('Choose a PDF file up to 2 MB.');
@@ -327,6 +391,7 @@ export async function mountSchool({element,statusElement,schoolScope,hashPrefix=
   prefix=hashPrefix;
   routeOverride=route;
   attendanceDate='';
+  payrollMonth='';
   scope='?institution='+encodeURIComponent(schoolScope.institution??'')+'&campus='+encodeURIComponent(schoolScope.campus??'');
   controller=new AbortController();
   root.addEventListener('submit',submitSchool,{signal:controller.signal});

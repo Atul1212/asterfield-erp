@@ -1,11 +1,12 @@
 import {createHash} from 'node:crypto';
 import {catalog,execute,failure,seedEntries,stateFrom} from './domain.mjs';
+import {visibleRecordIds} from './permissions.mjs';
 
 export function commandKey(input){
   if(typeof input?.requestId!=='string'||! /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(input.requestId))throw failure('A request ID is required.');
   return createHash('sha256').update(JSON.stringify(input)).digest('hex');
 }
-export function sqliteOperations(db,liveSnapshot){
+export function sqliteOperations(db,liveSnapshot,{placement,beforeCommand,salaryPayments}={}){
   db.exec(`CREATE TABLE IF NOT EXISTS office_entry(
     id TEXT PRIMARY KEY, module TEXT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS office_command(
@@ -26,27 +27,41 @@ export function sqliteOperations(db,liveSnapshot){
       }
     }
   });
-  const state=()=>stateFrom(db.prepare('SELECT module,kind,payload FROM office_entry ORDER BY rowid').all().map(r=>({...r,data:JSON.parse(r.payload)})),liveSnapshot());
+  const state=()=>stateFrom(db.prepare('SELECT module,kind,payload FROM office_entry ORDER BY rowid').all()
+    .map(r=>({...r,data:JSON.parse(r.payload)})),liveSnapshot(),salaryPayments?.());
   return {
     snapshot:()=>state().snapshot,
     view:()=>({...state(),modules:catalog,local:true}),
     queue:module=>state().queues[module],
     history:(module,id)=>db.prepare('SELECT actor,at,payload FROM office_history WHERE module=? AND record_id=? ORDER BY id DESC').all(module,id).map(r=>({...r,payload:JSON.parse(r.payload)})),
-    command(module,input,actor,permissions){
+    command(module,input,actor,permissions,principal){
       if(input?.action==='save'&&['05','12','13'].includes(module))throw failure('Use the student and fee ledger to change this register.');
       const digest=commandKey(input);
       return transaction(()=>{
+        const current=state();
+        if(permissions){
+          const visible=visibleRecordIds(current,permissions);
+          const document=current.documents[module].find(row=>row.id===input.id);
+          const item=current.queues[module].find(row=>row.id===input.id);
+          const referenced=[input.recordId,input.studentId,document?.recordId,document?.studentId,item?.recordId,
+            ...(input.action==='save'&&input.id?[input.id]:[]),
+            ...(Array.isArray(input.links)?input.links:[]),
+            ...(Array.isArray(input.presentStudentIds)?input.presentStudentIds:[])].filter(Boolean);
+          if(referenced.some(id=>!visible.has(id)))throw failure('Access required for the linked record.',403);
+          if(permissions.studentScope&&(module==='09'||module==='22'))
+            throw failure('Campus-level register access is required for this operation.',403);
+        }
+        beforeCommand?.(current,module,input,principal);
         const prior=db.prepare('SELECT * FROM office_command WHERE request_id=?').get(input.requestId);
         if(prior){
           if(prior.actor!==actor||prior.module!==module||prior.digest!==digest)throw failure('Request ID already used.',409);
           return JSON.parse(prior.result);
         }
-        const current=state();
         const changes=execute(current,module,input,actor);
         if(permissions){
           if(changes.some(c=>!permissions.write.includes(c.module)))throw failure('Permission required for the linked module.',403);
           if(input.action==='save'){
-            const visible=new Set(permissions.read.flatMap(id=>current.snapshot.modules[id].records.map(r=>r.id)));
+            const visible=visibleRecordIds(current,permissions);
             const prior=current.snapshot.modules[module].records.find(r=>r.id===input.id);
             if([...(prior?.links??[]),...input.links].some(id=>!visible.has(id)))throw failure('Read access required for linked records.',403);
           }
@@ -57,8 +72,11 @@ export function sqliteOperations(db,liveSnapshot){
             const award=changes[0].data;
             db.prepare('INSERT INTO fee_credit(id,invoice_id,label,amount_paise) VALUES (?,?,?,?)').run(award.id,data.id,award.award,award.amountInPaise);
           }else if(module==='05'&&kind==='record'){
-            db.prepare('INSERT INTO student_record(id,name,email,mobile,status,department,admission_date,links_json) VALUES (?,?,?,?,?,?,?,?)')
-              .run(data.id,data.title,data.email,data.mobile,data.status,data.links[1],data.admissionDate,JSON.stringify(data.links));
+            const section=placement?.sectionById(Number(input.schoolSection));
+            if(placement&&(!section||permissions?.studentScope))throw failure('Authorised intake staff must choose a class section and roll number.',permissions?.studentScope?403:400);
+            db.prepare('INSERT INTO student_record(id,name,email,mobile,status,department,admission_date,links_json,campus) VALUES (?,?,?,?,?,?,?,?,?)')
+              .run(data.id,data.title,data.email,data.mobile,data.status,data.links[1],data.admissionDate,JSON.stringify(data.links),section?.campus??'Main campus');
+            if(placement)placement.assign(data.id,{schoolSection:input.schoolSection,rollNumber:input.rollNumber??''},section.campus);
           }else insert.run(data.id,module,kind,JSON.stringify(data));
           db.prepare('INSERT INTO office_history(record_id,module,actor,payload) VALUES (?,?,?,?)').run(data.id,module,actor,JSON.stringify(data));
         }

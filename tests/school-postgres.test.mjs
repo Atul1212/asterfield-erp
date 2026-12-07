@@ -37,7 +37,7 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
   const {id:otherCampus}=await one("INSERT INTO erp_identity.campus(institution_id,name) VALUES($1,'Other') RETURNING id",[institution]);
   const issuer='https://fixture.invalid';
   const principals={};
-  for(const role of ['registrar','faculty','parent','accounts','student','admissions','librarian','transport']){
+  for(const role of ['registrar','faculty','parent','accounts','student','admissions','librarian','transport','payroll']){
     const subject=crypto.randomUUID();
     const {id}=await one('INSERT INTO erp_identity.account(issuer,subject) VALUES($1,$2) RETURNING id',[issuer,subject]);
     await db.query('INSERT INTO erp_identity.membership(account_id,institution_id,campus_id,role) VALUES($1,$2,$3,$4)',[id,institution,campus,role]);
@@ -147,9 +147,28 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
   assert.equal((await call('classes/'+a.id,'faculty')).data.canAssess,false);
   assert.equal((await toggle('faculty','assessments',true)).status,200);
   const subject=(await post('registrar',{action:'subject',sectionId:a.id,code:'MATH',title:'Mathematics'})).data.id;
-  const period={action:'period',sectionId:a.id,subjectId:subject,day:1,starts:'09:00',ends:'09:45',teacher:'Test Teacher',room:'Room 8A'};
-  assert.equal((await post('registrar',period)).status,200);
+  const joining={action:'faculty-profile',employeeCode:'EMP-001',name:'Test Teacher',workEmail:'teacher@example.test',
+    mobile:'+919000001234',designation:'Class teacher',department:'Teaching',joinedOn:date,
+    employmentType:'Permanent',status:'Active',accountId:principals.faculty.id,
+    details:{highestQualification:'B.Ed.',emergencyMobile:'+919000001235',backgroundCheck:'Verified',joiningNotes:'Internal only'}};
+  assert.equal((await post('faculty',joining)).status,403);
+  assert.equal((await post('registrar',{...joining,details:{pinCode:'X'}})).status,400);
+  const employee=await post('registrar',joining);
+  assert.equal(employee.status,200,JSON.stringify(employee.data));
+  const room=await post('registrar',{action:'room',code:'ROOM-8A',name:'Room 8A'});
+  assert.equal(room.status,200);
+  const period={action:'period',sectionId:a.id,subjectId:subject,day:1,starts:'09:00',ends:'09:45',
+    facultyId:employee.data.id,roomId:room.data.id};
+  assert.equal((await post('registrar',{...period,roomId:'invalid-room'})).status,400);
+  const scheduled=await post('registrar',period);
+  assert.equal(scheduled.status,200,JSON.stringify(scheduled.data));
   assert.equal((await post('registrar',period)).status,409);
+  const editedPeriod={...period,id:scheduled.data.id,revision:1,ends:'09:50'};
+  assert.equal((await post('registrar',editedPeriod)).status,200);
+  assert.equal((await post('registrar',editedPeriod)).status,409);
+  const linked=(await call('classes/'+a.id,'registrar')).data.periods.find(p=>p.id===scheduled.data.id);
+  assert.equal(linked.faculty_id,employee.data.id);
+  assert.equal(linked.room_id,room.data.id);
   const assessment=(await post('faculty',{action:'assessment',sectionId:a.id,subjectId:subject,term:'Term 1',title:'Quiz',heldOn:date,maximum:20})).data.id;
   const score={action:'marks',sectionId:a.id,assessmentId:assessment,studentId:'AST-24041',score:18};
   assert.equal((await post('faculty',score)).status,200);
@@ -279,14 +298,6 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
   assert.equal(promoted.periods[0].subject,'Mathematics');
   assert.equal((await call('students/'+enrol.data.id,'accounts')).data.student.admission_details,null);
   assert.equal((await call('students/AST-24041','parent')).data.student.admission_details,null);
-  const joining={action:'faculty-profile',employeeCode:'EMP-001',name:'Test Teacher',workEmail:'teacher@example.test',
-    mobile:'+919000001234',designation:'Class teacher',department:'Teaching',joinedOn:date,
-    employmentType:'Permanent',status:'Active',accountId:principals.faculty.id,
-    details:{highestQualification:'B.Ed.',emergencyMobile:'+919000001235',backgroundCheck:'Verified',joiningNotes:'Internal only'}};
-  assert.equal((await post('faculty',joining)).status,403);
-  assert.equal((await post('registrar',{...joining,details:{pinCode:'X'}})).status,400);
-  const employee=await post('registrar',joining);
-  assert.equal(employee.status,200,JSON.stringify(employee.data));
   const other=await post('registrar',{...joining,name:'Other Staff',employeeCode:'EMP-002',accountId:''});
   assert.equal(other.status,200);
   const mine=await call('faculty/'+employee.data.id,'faculty');
@@ -309,6 +320,52 @@ test('PostgreSQL school migration and hosted API enforce teacher and parent scop
   assert.equal(paid.status,200);
   assert.deepEqual((await post('accounts',payment)).data,paid.data);
   assert.equal((await post('accounts',{...payment,requestId:crypto.randomUUID(),reference:crypto.randomUUID(),amountPaise:50001})).status,409);
+
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}).format(new Date());
+  const month=today.slice(0,7),payroll='payroll?month='+month;
+  const draft={action:'payroll-draft',facultyId:employee.data.id,month,basicPaise:4000000,allowancePaise:500000,
+    deductionPaise:125000,memo:'Approved components from the synthetic salary worksheet'};
+  assert.equal((await post('accounts',draft)).status,403);
+  assert.equal((await post('payroll',{...draft,deductionPaise:10000000})).status,400);
+  const payslip=await post('payroll',draft);
+  assert.equal(payslip.status,200,JSON.stringify(payslip.data));
+  assert.equal((await post('payroll',draft)).status,409);
+  assert.equal((await call(payroll,'accounts')).data.records.length,0);
+  assert.equal((await call(payroll,'faculty')).data.records.length,0);
+  assert.equal((await call(payroll,'parent')).status,403);
+  const payrollApproval={action:'payroll-approve',id:payslip.data.id,revision:1};
+  assert.equal((await post('payroll',payrollApproval)).status,403);
+  assert.equal((await post('registrar',payrollApproval)).status,200);
+  assert.equal((await post('payroll',{...draft,id:payslip.data.id,revision:1})).status,409);
+  const payrollPayment={action:'payroll-paid',id:payslip.data.id,revision:2,paidOn:today,paymentRef:'PAYROLL-TEST-101'};
+  assert.equal((await post('registrar',payrollPayment)).status,403);
+  assert.equal((await post('accounts',payrollPayment)).status,200);
+  assert.equal((await post('accounts',payrollPayment)).status,409);
+  const selfPay=(await call(payroll,'faculty')).data.records[0];
+  assert.equal(selfPay.net_paise,'4375000');
+  assert.equal(selfPay.payment_ref,null);
+
+  const exitDate=a.year.slice(0,4)+'-06-25';
+  const beforeExit=(await call('students/'+enrol.data.id,'registrar')).data.student;
+  const exit={action:'student-exit',studentId:enrol.data.id,revision:beforeExit.revision,effectiveOn:exitDate,reason:'Guardian request'};
+  assert.equal((await post('registrar',{...exit,outcome:'Graduated'})).status,400);
+  assert.equal((await post('admissions',{...exit,outcome:'Withdrawn'})).status,403);
+  const withdrew=await post('registrar',{...exit,outcome:'Withdrawn'});
+  assert.equal(withdrew.status,200,JSON.stringify(withdrew.data));
+  const exited=(await call('students/'+enrol.data.id,'registrar')).data;
+  assert.equal(exited.student.status,'Withdrawn');
+  assert.equal(exited.currentPlacement,null);
+  assert.equal(exited.services.find(s=>s.service==='transport').closed_on,exitDate);
+  assert.ok(exited.invoices.length);
+  assert.ok((await call('classes/'+pgB.id+'?date='+transferDay,'registrar')).data.roster.some(r=>r.id===enrol.data.id));
+  assert.ok(!(await call('classes/'+pgB.id+'?date='+exitDate,'registrar')).data.roster.some(r=>r.id===enrol.data.id));
+  const finalSection=all.sections.find(s=>s.year===a.year&&s.grade==='12'&&s.code==='A')??
+    (await post('registrar',{action:'section',year:a.year,grade:'12',code:'A'})).data;
+  const senior=await post('registrar',{action:'student',sectionId:finalSection.id,roll:921,name:'Synthetic Senior',
+    email:'senior@fixture.test',mobile:'+919000001245',guardianName:'Demo Guardian',guardianMobile:'+919000001246',admissionDate:date});
+  assert.equal(senior.status,200);
+  assert.equal((await post('registrar',{...exit,studentId:senior.data.id,revision:1,outcome:'Graduated',reason:'Class 12 completion approved'})).status,200);
+  assert.equal((await call('students/'+senior.data.id,'registrar')).data.exit.outcome,'Graduated');
   if(process.env.ASTERFIELD_BROWSER_MODULES){
     const {chromium}=createRequire(import.meta.url)(process.env.ASTERFIELD_BROWSER_MODULES+'/playwright');
     const browser=await chromium.launch({channel:'chrome',headless:true});

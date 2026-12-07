@@ -1,17 +1,19 @@
 export const moduleCatalog={
   classes:'Classes and timetable',attendance:'Attendance',assessments:'Assessments and marks',
   admissions:'Admissions', 'student-records':'Student records', fees:'Fees and receipts','access-links':'Teacher, parent and student assignments',
-  'faculty-records':'Faculty profiles',library:'Library loans',transport:'Transport assignments',reports:'School reports',documents:'School documents'
+  'faculty-records':'Faculty profiles',library:'Library loans',transport:'Transport assignments',reports:'School reports',documents:'School documents',
+  payroll:'Payroll'
 };
 const modulesByRole={
   registrar:Object.keys(moduleCatalog),
   faculty:['classes','attendance','assessments','faculty-records'],
-  accounts:['student-records','fees'],
+  accounts:['student-records','fees','payroll'],
   parent:['student-records','classes','attendance','assessments','fees'],
   student:['student-records','classes','attendance','assessments','fees'],
   admissions:['admissions'],
   librarian:['student-records','library'],
-  transport:['student-records','transport']
+  transport:['student-records','transport'],
+  payroll:['payroll']
 };
 export const schoolRoles=Object.keys(modulesByRole);
 export const serviceRoles={library:'librarian',transport:'transport'};
@@ -19,6 +21,8 @@ const commandModules={
   section:['classes'],teacher:['access-links','classes'],parent:['access-links','student-records'],review:['admissions'],student:['student-records','classes'],
   'year-setup':['classes'],'student-access':['access-links','student-records'],
   attendance:['classes','attendance'],subject:['classes'],period:['classes'],
+  room:['classes'],'student-exit':['classes','student-records'],
+  'payroll-draft':['payroll'],'payroll-approve':['payroll'],'payroll-paid':['payroll'],
   assessment:['classes','assessments'],marks:['classes','assessments'],
   'publish-assessment':['classes','assessments'],'reopen-assessment':['classes','assessments'],
   transfer:['classes','student-records'],promotion:['classes','student-records'],

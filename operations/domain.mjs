@@ -31,7 +31,7 @@ export function seedEntries(){
   }
   return result;
 }
-export function stateFrom(entries,live){
+export function stateFrom(entries,live,salaryPayments){
   const snapshot={...fixture,modules:{}}, queues={}, documents={};
   for(const {id} of catalog){
     snapshot.modules[id]={purpose:fixture.modules[id].purpose,records:[]};
@@ -44,7 +44,7 @@ export function stateFrom(entries,live){
     snapshot.modules[id].records=live.modules[id].records;
   }
   const state={snapshot,queues,documents};
-  return {...state,journal:demoJournal(state)};
+  return {...state,journal:demoJournal(state,salaryPayments)};
 }
 export function fieldValue(field,value){
   const bad=()=>reject('Check '+labelOf(field.name)+'.');

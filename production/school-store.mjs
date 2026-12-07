@@ -4,6 +4,9 @@ import {modulePermissions,commandRoles,moduleAdmin,changeModulePolicy,schoolRole
 import {studentAdmissionDetails,facultyDirectory,facultyProfile,saveFaculty} from './school-profiles.mjs';
 import {approvePlacement,placements} from './school-placement.mjs';
 import {changeService,processReceipt,storeDocument} from './school-operations.mjs';
+import {readPeriods,savePeriod,timetableResources} from './school-timetable.mjs';
+import {approveExit} from './school-exit.mjs';
+import {changePayroll,payrollActionRoles,payrollRegister} from './school-payroll.mjs';
 
 export const schoolError=(status,message)=>Object.assign(Error(message),{status});
 const fail=(status,message)=>{throw schoolError(status,message)};
@@ -86,6 +89,7 @@ export function schoolStore(pool){
       rows(pool,`SELECT s.id,s.name,s.status,e.roll,c.year,c.grade,c.code FROM erp_school.student s
         LEFT JOIN (${placements}) e ON e.campus_id=s.campus_id AND e.student_id=s.id AND e.year=$5
           AND e.starts_on<=$6::date AND (e.ends_before IS NULL OR e.ends_before>$6::date)
+          AND s.status NOT IN ('Withdrawn','Graduated')
         LEFT JOIN erp_school.section c ON c.campus_id=e.campus_id AND c.id=e.section_id
         WHERE s.campus_id=$1 AND ($2 OR $8 OR ($3 AND EXISTS(SELECT 1 FROM erp_school.parent_child p
         WHERE p.campus_id=s.campus_id AND p.student_id=s.id AND p.account_id=$4)) OR ($7 AND EXISTS(
@@ -117,22 +121,25 @@ export function schoolStore(pool){
     const roster=day?await rosterFor(pool,section,day):await rosterFor(pool,section,null);
     const [subjects,periods,assessments]=await Promise.all([
       rows(pool,'SELECT id,code,title FROM erp_school.subject WHERE campus_id=$1 AND section_id=$2 ORDER BY code',args),
-      rows(pool,`SELECT p.day,p.starts::text,p.ends::text,p.teacher,p.room,s.title AS subject FROM erp_school.period p
-        JOIN erp_school.subject s ON s.campus_id=p.campus_id AND s.id=p.subject_id WHERE s.campus_id=$1 AND s.section_id=$2 ORDER BY p.day,p.starts`,args),
+      readPeriods(pool,...args),
       canAssess?rows(pool,`SELECT a.id,a.title,a.term,a.maximum,a.held_on::text,a.published_at,s.title AS subject,
         COALESCE((SELECT jsonb_agg(jsonb_build_object('id',m.student_id,'name',p.name,'score',m.score) ORDER BY p.name)
           FROM erp_school.mark m JOIN erp_school.student p ON p.campus_id=m.campus_id AND p.id=m.student_id
           WHERE m.campus_id=a.campus_id AND m.assessment_id=a.id),'[]'::jsonb) AS marks,
         COALESCE((SELECT jsonb_agg(jsonb_build_object('id',p.id,'name',p.name) ORDER BY e.roll)
           FROM (${placements}) e JOIN erp_school.student p ON p.campus_id=e.campus_id AND p.id=e.student_id
+          LEFT JOIN erp_school.student_exit x ON x.campus_id=p.campus_id AND x.student_id=p.id
           WHERE e.campus_id=s.campus_id AND e.section_id=s.section_id AND
           ((a.held_on IS NULL AND e.ends_before IS NULL AND p.status='Enrolled') OR
-            (a.held_on>=e.starts_on AND (e.ends_before IS NULL OR a.held_on<e.ends_before)))),'[]'::jsonb) AS eligible
+            (a.held_on>=e.starts_on AND (e.ends_before IS NULL OR a.held_on<e.ends_before)
+              AND (x.effective_on IS NULL OR a.held_on<x.effective_on)))),'[]'::jsonb) AS eligible
         FROM erp_school.assessment a JOIN erp_school.subject s ON s.campus_id=a.campus_id AND s.id=a.subject_id
         WHERE s.campus_id=$1 AND s.section_id=$2 ORDER BY a.term,a.title`,args):[]
     ]);
     const teachers=available('access-links')?await assignmentOptions(context,'faculty',id):null;
-    return {section,roster,subjects,periods,assessments,teachers,attendanceRevision,canTakeAttendance,canAssess,canEditClass:scoped.includes('registrar')};
+    const canEditClass=scoped.includes('registrar');
+    const resources=canEditClass?await timetableResources(pool,context.campus,id):null;
+    return {section,roster,subjects,periods,assessments,teachers,resources,attendanceRevision,canTakeAttendance,canAssess,canEditClass};
   }
   async function profile(context,id){
     const {campus,actor}=context;
@@ -159,20 +166,23 @@ export function schoolStore(pool){
     delete student.linked_child;
     delete student.own_record;
     const args=[campus,id];
-    const enrolments=await rows(pool,`SELECT c.id,c.year,c.grade,c.code,e.roll,e.starts_on::text,e.ends_before::text
+    const exit=await one(pool,`SELECT section_id,outcome,effective_on::text,CASE WHEN $3 THEN reason END AS reason
+      FROM erp_school.student_exit WHERE campus_id=$1 AND student_id=$2`,[...args,full]);
+    const enrolments=await rows(pool,`SELECT c.id,c.year,c.grade,c.code,e.roll,e.starts_on::text,
+      CASE WHEN $3::date<=make_date(left(e.year,4)::int+1,4,1) THEN LEAST(e.ends_before,$3::date) ELSE e.ends_before END::text AS ends_before
       FROM (${placements}) e JOIN erp_school.section c ON c.campus_id=e.campus_id AND c.id=e.section_id
-      WHERE e.campus_id=$1 AND e.student_id=$2 ORDER BY e.year DESC,e.starts_on DESC`,args);
+      WHERE e.campus_id=$1 AND e.student_id=$2 AND ($3::date IS NULL OR e.starts_on<$3::date)
+      ORDER BY e.year DESC,e.starts_on DESC`,[...args,exit?.effective_on??null]);
     const today=schoolToday();
-    const currentPlacement=enrolments.find(row=>row.year===activeSchoolYear()&&row.starts_on<=today&&(!row.ends_before||row.ends_before>today))??null;
+    const currentPlacement=['Withdrawn','Graduated'].includes(student.status)?null:
+      enrolments.find(row=>row.year===activeSchoolYear()&&row.starts_on<=today&&(!row.ends_before||row.ends_before>today))??null;
     const attendance=canViewAttendance?await rows(pool,`SELECT a.day::text,a.mark,c.grade,c.code FROM erp_school.attendance a JOIN erp_school.section c
       ON c.campus_id=a.campus_id AND c.id=a.section_id WHERE a.campus_id=$1 AND a.student_id=$2 ORDER BY a.day DESC LIMIT 90`,args):[];
     const marks=canViewMarks?await rows(pool,`SELECT a.title,a.term,a.maximum,m.score,s.title AS subject,c.grade,c.code,c.year FROM erp_school.mark m
       JOIN erp_school.assessment a ON a.campus_id=m.campus_id AND a.id=m.assessment_id JOIN erp_school.subject s
       ON s.campus_id=a.campus_id AND s.id=a.subject_id JOIN erp_school.section c ON c.campus_id=s.campus_id AND c.id=s.section_id
       WHERE m.campus_id=$1 AND m.student_id=$2 AND ($3 OR a.published_at IS NOT NULL) ORDER BY c.year DESC,a.term,a.title`,[...args,full]):[];
-    const periods=canViewTimetable&&currentPlacement?await rows(pool,`SELECT p.day,p.starts::text,p.ends::text,p.teacher,p.room,s.title AS subject
-      FROM erp_school.period p JOIN erp_school.subject s ON s.campus_id=p.campus_id AND s.id=p.subject_id
-      WHERE p.campus_id=$1 AND s.section_id=$2 ORDER BY p.day,p.starts`,[campus,currentPlacement.id]):[];
+    const periods=canViewTimetable&&currentPlacement?await readPeriods(pool,campus,currentPlacement.id):[];
     const invoices=canViewFees?await rows(pool,`SELECT i.id,i.title,i.due_on::text,
       COALESCE((SELECT jsonb_agg(to_jsonb(l)-'campus_id'-'invoice_id'||jsonb_build_object('amount_paise',l.amount_paise::text)) FROM erp_school.invoice_line l WHERE l.campus_id=i.campus_id AND l.invoice_id=i.id),'[]'::jsonb) AS lines,
       COALESCE((SELECT jsonb_agg(to_jsonb(p)-'campus_id'-'invoice_id'||jsonb_build_object('amount_paise',p.amount_paise::text,
@@ -189,7 +199,7 @@ export function schoolStore(pool){
     const access=full&&has('access-links')?{
       parents:await assignmentOptions(context,'parent',id),students:await assignmentOptions(context,'student',id)
     }:null;
-    return {student,enrolments,currentPlacement,attendance,marks,periods,invoices,services,serviceAccess,documents,access,canViewTimetable,canViewAttendance,canViewMarks,canViewFees,
+    return {student,enrolments,currentPlacement,exit,attendance,marks,periods,invoices,services,serviceAccess,documents,access,canViewTimetable,canViewAttendance,canViewMarks,canViewFees,
       canViewAcademics:canViewTimetable||canViewAttendance||canViewMarks};
   }
   async function rosterFor(db,section,day){
@@ -203,7 +213,9 @@ export function schoolStore(pool){
       if(saved.length)return saved;
     }
     return rows(db,`SELECT s.id,s.name,e.roll,NULL AS mark FROM (${placements}) e JOIN erp_school.student s
-      ON s.campus_id=e.campus_id AND s.id=e.student_id WHERE e.campus_id=$1 AND e.section_id=$2 AND s.status='Enrolled'
+      ON s.campus_id=e.campus_id AND s.id=e.student_id
+      LEFT JOIN erp_school.student_exit x ON x.campus_id=s.campus_id AND x.student_id=s.id
+      WHERE e.campus_id=$1 AND e.section_id=$2 AND (s.status='Enrolled' OR ($3::date IS NOT NULL AND x.effective_on>$3::date))
       AND ($3::date IS NULL AND e.ends_before IS NULL OR $3::date IS NOT NULL AND
         e.starts_on<=$3::date AND (e.ends_before IS NULL OR e.ends_before>$3::date))
       ORDER BY e.roll`,[...args,day]);
@@ -219,6 +231,7 @@ export function schoolStore(pool){
       if(replay){
         if(replay.actor_id!==actor||replay.payload_hash!==digest)fail(409,'Request ID is already in use.');
         if(['attendance','assessment','marks'].includes(body.action))await sectionScope(db,actionContext,body.sectionId);
+        else if(Object.hasOwn(payrollActionRoles,body.action))checkRole(actionContext,payrollActionRoles[body.action]);
         else if(body.action==='review')checkRole(actionContext,'registrar','admissions');
         else if(/^(library|transport)-(open|close)$/.test(body.action))checkRole(actionContext,'registrar',serviceRoles[body.action.split('-')[0]]);
         else if(['invoice','charge','payment','reconcile','refund'].includes(body.action))checkRole(actionContext,'registrar','accounts');
@@ -227,6 +240,24 @@ export function schoolStore(pool){
       }
       let target;
       switch(body.action){
+        case 'payroll-draft':
+        case 'payroll-approve':
+        case 'payroll-paid':
+          checkRole(actionContext,payrollActionRoles[body.action]);
+          target=await changePayroll(db,actionContext,body,body.id??key(),{today:schoolToday(),date,integer,required,fail});
+          break;
+        case 'room':{
+          checkRole(actionContext,'registrar');
+          const code=required(body.code,12,'room code').toUpperCase();
+          if(!sectionCode(code))fail(400,'Use letters, digits and hyphens in the room code.');
+          target=key();
+          await db.query('INSERT INTO erp_school.room VALUES($1,$2,$3,$4)',[campus,target,code,required(body.name,80,'room name')]);
+          break;
+        }
+        case 'student-exit':
+          checkRole(actionContext,'registrar');
+          target=await approveExit(db,actionContext,body,{date,today:schoolToday(),required,fail});
+          break;
         case 'library-open':
         case 'library-close':
         case 'transport-open':
@@ -404,9 +435,11 @@ export function schoolStore(pool){
             const assessment=await one(db,`SELECT a.maximum,a.published_at FROM erp_school.assessment a JOIN erp_school.subject s ON s.campus_id=a.campus_id AND s.id=a.subject_id
               JOIN (${placements}) e ON e.campus_id=s.campus_id AND e.section_id=s.section_id
               JOIN erp_school.student p ON p.campus_id=e.campus_id AND p.id=e.student_id
+              LEFT JOIN erp_school.student_exit x ON x.campus_id=p.campus_id AND x.student_id=p.id
               WHERE a.campus_id=$1 AND s.section_id=$2 AND a.id=$3 AND e.student_id=$4
               AND ((a.held_on IS NULL AND e.ends_before IS NULL AND p.status='Enrolled') OR
-                (a.held_on>=e.starts_on AND (e.ends_before IS NULL OR a.held_on<e.ends_before))) FOR UPDATE OF a`,
+                (a.held_on>=e.starts_on AND (e.ends_before IS NULL OR a.held_on<e.ends_before)
+                  AND (x.effective_on IS NULL OR a.held_on<x.effective_on))) FOR UPDATE OF a`,
             [campus,section.id,body.assessmentId,body.studentId]);
             if(!assessment||!integer(body.score,0,assessment.maximum))fail(400,'Choose an enrolled student and marks within the maximum.');
             if(assessment.published_at)fail(409,'Ask the registrar to reopen published results before editing.');
@@ -425,15 +458,7 @@ export function schoolStore(pool){
               [campus,subject.id,target,required(body.term,40,'term'),required(body.title,80,'assessment'),body.maximum,held]);
           }else{
             checkRole(actionContext,'registrar');
-            const teacher=required(body.teacher,80,'teacher'),room=required(body.room,40,'room');
-            if(!integer(body.day,1,7)||!time(body.starts)||!time(body.ends)||body.starts>=body.ends)fail(400,'Enter a valid period.');
-            const clash=await one(db,`SELECT 1 FROM erp_school.period p JOIN erp_school.subject s ON s.campus_id=p.campus_id AND s.id=p.subject_id
-              JOIN erp_school.section c ON c.campus_id=s.campus_id AND c.id=s.section_id WHERE p.campus_id=$1 AND c.year=$2
-              AND p.day=$3 AND p.starts<$5 AND p.ends>$4 AND(s.section_id=$6 OR lower(p.teacher)=lower($7) OR lower(p.room)=lower($8)) LIMIT 1`,
-            [campus,section.year,body.day,body.starts,body.ends,section.id,teacher,room]);
-            if(clash)fail(409,'Class, room or teacher has an overlapping period.');
-            await db.query('INSERT INTO erp_school.period VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
-              [campus,subject.id,target,body.day,body.starts,body.ends,teacher,room]);
+            target=await savePeriod(db,campus,section,subject,body,body.id??target,{integer,time,fail});
           }
           break;
         }
@@ -513,6 +538,7 @@ export function schoolStore(pool){
     return {asOf:args[1],year:args[2],sections,services};
   }
   return {workspace,directory,classView,profile,command,enquiry,moduleAdmin:context=>moduleAdmin(pool,context),
+    payroll:async(context,month)=>payrollRegister(pool,context,await modulePermissions(pool,context),month??schoolToday().slice(0,7),fail),
     document,report,
     facultyDirectory:async context=>facultyDirectory(pool,context.campus,context.actor,await facultyGrants(context)),
     facultyProfile:async(context,id)=>{

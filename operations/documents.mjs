@@ -8,6 +8,18 @@ export function officeDocument(state,module,input,actor){
   if(input.id&&!prior)throw failure('Document not found.',404);
   if(prior&&prior.revision!==input.revision)throw failure('Document changed. Reload before continuing.',409);
   if(prior?.cancelled)throw failure('This document was cancelled.',409);
+  if(input.reopen){
+    const source=state.snapshot.modules[module].records.find(r=>r.id===prior?.recordId);
+    if(!source||prior.stage===def.stages.length-1||(source.revision??1)===prior.sourceRevision)
+      throw failure('Only an open document with a changed source can be reopened.',409);
+    const fields=Object.fromEntries(def.fields.map(f=>[f.name,input[f.name]??prior[f.name]]));
+    const [closed]=officeDocument(state,module,{id:prior.id,revision:prior.revision,cancel:true,reason:input.reason},actor);
+    const afterCancellation={...state,documents:{...state.documents,[module]:rows.map(row=>row.id===prior.id?closed.data:row)}};
+    const [replacement]=officeDocument(afterCancellation,module,{recordId:source.id,...fields},actor);
+    replacement.data.reopenedFrom=prior.id;
+    closed.data.reopenedAs=replacement.data.id;
+    return [replacement,closed];
+  }
   if(input.cancel){
     if(!prior||prior.stage===def.stages.length-1)throw failure('Only an open document may be cancelled.',409);
     const reason=fieldValue({type:'text',name:'reason'},input.reason);

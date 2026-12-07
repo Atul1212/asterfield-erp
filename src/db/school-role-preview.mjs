@@ -29,7 +29,8 @@ const profiles=[
   ['STU10001','student','Student · Isha Rao'],
   ['ENQ10001','admissions','Admissions desk'],
   ['LIB10001','librarian','Library desk'],
-  ['TRN10001','transport','Transport desk']
+  ['TRN10001','transport','Transport desk'],
+  ['PAY10001','payroll','Payroll desk']
 ];
 const previewPasswords=JSON.parse(process.env.ASTERFIELD_DEMO_PASSWORDS??'{}');
 if(Object.values(previewPasswords).some(value=>typeof value!=='string'||value.length<16||value.length>128))
@@ -112,6 +113,15 @@ async function provision(){
       if(created&&role==='parent')await db.query('INSERT INTO erp_school.parent_child VALUES($1,$2,$3)',[campus,username.endsWith('1')?'AST-24041':'AST-24068',id]);
       if(created&&role==='student')await db.query('INSERT INTO erp_school.student_account VALUES($1,$2,$3)',[campus,'AST-24041',id]);
       credentials.push({username,accountId:id,role,label,password:previewPasswords[username]??randomBytes(16).toString('base64url')});
+    }
+    for(const [code,staff] of [['A','TCH10001'],['B','TCH10002']]){
+      const room='DEMO-ROOM-8'+code;
+      await db.query('INSERT INTO erp_school.room VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING',[campus,room,'DEMO-8'+code,'Room 8'+code]);
+      await db.query(`UPDATE erp_school.period p SET faculty_id=f.id,room_id=r.id,revision=p.revision+1
+        FROM erp_school.faculty_profile f,erp_school.room r
+        WHERE p.campus_id=$1 AND p.id=$2 AND p.teacher=$3 AND p.room=$4 AND p.faculty_id IS NULL
+        AND f.campus_id=p.campus_id AND f.id=$5 AND r.campus_id=p.campus_id AND r.id=$6`,
+      [campus,'PER-'+code,'Demo Teacher '+code,'Room 8'+code,'STAFF-'+staff,room]);
     }
     await db.query('COMMIT');
     return {institution,campus,credentials};

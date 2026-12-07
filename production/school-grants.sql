@@ -32,3 +32,8 @@ GRANT UPDATE(revision) ON erp_school.attendance_revision TO :"runtime_role";
 GRANT INSERT ON erp_school.attendance_correction,erp_school.result_review TO :"runtime_role";
 GRANT UPDATE(published_at) ON erp_school.assessment TO :"runtime_role";
 GRANT SELECT,INSERT ON erp_school.enquiry_review TO :"runtime_role";
+GRANT SELECT,INSERT ON erp_school.room,erp_school.student_exit,erp_school.payroll TO :"runtime_role";
+GRANT UPDATE(status) ON erp_school.student TO :"runtime_role";
+GRANT UPDATE(day,starts,ends,teacher,room,faculty_id,room_id,revision) ON erp_school.period TO :"runtime_role";
+GRANT UPDATE(basic_paise,allowance_paise,deduction_paise,memo,revision,prepared_by,
+  approved_by,approved_at,paid_by,paid_on,payment_ref) ON erp_school.payroll TO :"runtime_role";

@@ -37,6 +37,7 @@ export async function serveSchoolApi({req,res,url,origin,school,memberships,publ
     if(!await school.workspace(campus))throw schoolError(404,'School workspace is unavailable for this campus.');
     if(req.method==='GET'&&url.pathname==='/api/school/workspace')return send(200,await school.directory(context));
     if(req.method==='GET'&&url.pathname==='/api/school/reports')return send(200,await school.report(context));
+    if(req.method==='GET'&&url.pathname==='/api/school/payroll')return send(200,await school.payroll(context,url.searchParams.get('month')));
     const document=/^\/api\/school\/documents\/([a-zA-Z0-9-]{1,100})$/.exec(url.pathname);
     if(req.method==='GET'&&document){
       const bytes=await school.document(context,document[1]);

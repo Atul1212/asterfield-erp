@@ -1,4 +1,4 @@
-import {filterView,permissionsFor} from './operations/permissions.mjs';
+import {filterView,permissionsFor,visibleRecordIds} from './operations/permissions.mjs';
 import {sqliteOperations} from './operations/sqlite.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes,scryptSync,timingSafeEqual} from 'node:crypto';
@@ -6,6 +6,8 @@ import {readFileSync} from 'node:fs';
 import {programs as seedPrograms,events as seedEvents} from './public/catalog.mjs';
 import {createStudentLedger} from './student-ledger.mjs';
 import {schoolPrograms} from './public/school-catalog.mjs';
+import {createFacultyHr} from './faculty-hr.mjs';
+import {createPersonDocuments} from './person-documents.mjs';
 
 const moduleCatalog=JSON.parse(readFileSync(new URL('./docs/module-catalog.json',import.meta.url),'utf8'));
 const seriesDefaults=[['admin','Administration','AD'],['student','Student','STU'],['faculty','Faculty','FACT'],['staff','General staff','EMP']];
@@ -17,10 +19,22 @@ export const capabilities={
   'admissions.review':'Update enquiry status',
   'attendance.read':'View school class attendance',
   'attendance.write':'Save attendance for school class sections',
+  'office.students.all':'Access all student records allowed by assigned modules',
+  'ledger.read':'View permitted student fee ledgers',
+  'ledger.write':'Issue charges and post receipts for permitted students',
   'content.read':'View website content drafts and review queue',
   'content.edit':'Create and edit website content drafts',
   'content.review':'Review submitted website content',
-  'content.publish':'Publish or archive approved website content'
+  'content.publish':'Publish or archive approved website content',
+  'student.documents.read':'Read private documents for assigned students',
+  'student.documents.write':'Upload documents for assigned students',
+  'student.documents.review':'Verify or reject documents for assigned students',
+  'hr.manage':'Manage staff profiles, documents and attendance',
+  'hr.self':'Access own linked staff profile, attendance, leave and paid payslips',
+  'hr.leave.review':'Review staff leave requests',
+  'hr.payroll.prepare':'Prepare staff payslips',
+  'hr.payroll.approve':'Approve and post staff payslips',
+  'hr.payroll.pay':'Record completed staff salary payments'
 };
 const mint=()=>randomBytes(24).toString('hex');
 const hash=(value,salt=randomBytes(16).toString('hex'))=>salt+':'+scryptSync(value,salt,64).toString('hex');
@@ -105,7 +119,22 @@ export function createLocalAccess(filename, bootstrapPassword){
     db.exec('COMMIT');
   }catch(error){db.close();throw error;}
   const studentLedger=createStudentLedger(db);
-  const office=sqliteOperations(db,studentLedger.snapshot);
+  const office=sqliteOperations(db,studentLedger.snapshot,{placement:studentLedger.school,beforeCommand:authorizeOffice,
+    salaryPayments:()=>db.prepare('SELECT document_id,paid_on FROM faculty_hr_pay_receipt').all()});
+  db.exec(`CREATE TABLE IF NOT EXISTS local_student_scope (
+    user_id INTEGER NOT NULL REFERENCES users(id), student_id TEXT NOT NULL REFERENCES student_record(id),
+    PRIMARY KEY(user_id,student_id)
+  );
+  CREATE TABLE IF NOT EXISTS local_section_scope (
+    user_id INTEGER NOT NULL REFERENCES users(id), section_id INTEGER NOT NULL REFERENCES school_section(id),
+    PRIMARY KEY(user_id,section_id)
+  );
+  CREATE TABLE IF NOT EXISTS school_student_crosswalk (
+    student_id TEXT NOT NULL REFERENCES student_record(id), campus TEXT NOT NULL, postgres_id TEXT NOT NULL,
+    local_name TEXT NOT NULL, postgres_name TEXT NOT NULL, reason TEXT NOT NULL,
+    confirmed_by INTEGER NOT NULL REFERENCES users(id), confirmed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(student_id,campus), UNIQUE(campus,postgres_id)
+  );`);
   const dummy=hash(mint());
   const sessions=new Map(), challenges=new Map(), limits=new Map();
   const atomic=work=>{
@@ -116,6 +145,43 @@ export function createLocalAccess(filename, bootstrapPassword){
   const userById=id=>db.prepare('SELECT * FROM users WHERE id=?').get(id);
   const rolesFor=id=>db.prepare('SELECT r.* FROM roles r JOIN assignments a ON a.role_id=r.id WHERE a.user_id=? ORDER BY r.name').all(id);
   const can=(me,key)=>!!me&&!me.mustChange&&(me.super||me.permissions.includes(key));
+  const hasStaffAccess=id=>rolesFor(id).some(row=>JSON.parse(row.permissions).includes('hr.self'));
+  const faculty=createFacultyHr(db,atomic,office);
+  const docs=createPersonDocuments(db,atomic);
+  function authorizeOffice(current,module,body,actor){
+    if(module!=='14'||body.action!=='document')return;
+    const previous=current.documents['14'].find(row=>row.id===body.id);
+    const correction=body.cancel||body.reopen;
+    const prepare=!body.id||correction;
+    if(!can(actor,prepare?'hr.payroll.prepare':'hr.payroll.approve'))
+      fail(403,'Payroll permission required for this step.');
+    if(!prepare&&previous?.creator==='Account '+actor.id)fail(403,'A different operator must approve and post this payslip.');
+    if(correction&&previous&&previous.creator!=='Account '+actor.id&&!can(actor,'hr.payroll.approve'))
+      fail(403,'Only the preparer or a payroll approver may replace this payslip.');
+    if(prepare&&!body.cancel){
+      const period=body.period??previous?.period;
+      if(typeof period!=='string'||!/^20\d{2}-(?:0[1-9]|1[0-2])$/.test(period))
+        fail(400,'Choose a valid payroll month.');
+    }
+  }
+  const scopes=id=>({
+    studentIds:db.prepare('SELECT student_id FROM local_student_scope WHERE user_id=? ORDER BY student_id').all(id).map(r=>r.student_id),
+    sectionIds:db.prepare('SELECT section_id FROM local_section_scope WHERE user_id=? ORDER BY section_id').all(id).map(r=>r.section_id)
+  });
+  const officePermissions=me=>({...permissionsFor(me),studentScope:can(me,'office.students.all')?null:new Set(scopes(me.id).studentIds)});
+  const sectionAllowed=(me,id)=>me.super||scopes(me.id).sectionIds.includes(id);
+  const studentAllowed=(me,id)=>can(me,'office.students.all')||scopes(me.id).studentIds.includes(id);
+  const documentAccess=(me,kind,id)=>kind==='student'?
+    {read:can(me,'student.documents.read')&&studentAllowed(me,id),write:can(me,'student.documents.write')&&studentAllowed(me,id),
+      review:can(me,'student.documents.review')&&studentAllowed(me,id)}:
+    {read:can(me,'hr.manage')||!!me&&!me.mustChange&&me.facultyId===id,write:can(me,'hr.manage'),review:can(me,'hr.manage')};
+  const hrPolicy=(me,id)=>({
+    actor:me?.id,manage:can(me,'hr.manage'),self:!!id&&!!me&&!me.mustChange&&me.facultyId===id,
+    leaveReview:can(me,'hr.leave.review'),prepare:can(me,'hr.payroll.prepare'),
+    approve:can(me,'hr.payroll.approve'),pay:can(me,'hr.payroll.pay'),
+    payroll:['prepare','approve','pay'].some(action=>can(me,'hr.payroll.'+action))
+  });
+  const ledgerStudent=invoiceId=>db.prepare('SELECT student_id FROM fee_invoice WHERE id=?').get(invoiceId)?.student_id;
   const publishedContent=()=>({
     programs:db.prepare("SELECT published_json FROM website_content WHERE kind='program' AND published_json IS NOT NULL AND status!='Archived' ORDER BY id").all().map(r=>JSON.parse(r.published_json)),
     events:db.prepare("SELECT published_json FROM website_content WHERE kind='event' AND published_json IS NOT NULL AND status!='Archived' ORDER BY id").all().map(r=>JSON.parse(r.published_json))
@@ -140,8 +206,9 @@ export function createLocalAccess(filename, bootstrapPassword){
     const user=userById(session.id);
     if(!user||user.status!=='active'||(user.must_change&&user.temp_until<=Date.now())){sessions.delete(token);return null;}
     const roles=rolesFor(user.id);
+    const permissions=user.super?Object.keys(capabilities):[...new Set(roles.flatMap(r=>JSON.parse(r.permissions)))];
     return {id:user.id,username:loginLabel(user.username),super:!!user.super,mustChange:!!user.must_change,token,
-      roles:roles.map(r=>r.name),permissions:user.super?Object.keys(capabilities):[...new Set(roles.flatMap(r=>JSON.parse(r.permissions)))]};
+      facultyId:permissions.includes('hr.self')?faculty.own(user.id):undefined,roles:roles.map(r=>r.name),permissions};
   }
   function needAdmin(me){if(!me?.super||me.mustChange)fail(403,'Super Admin access required.');}
   function sessionPayload(me){if(!me)return null;const {token,...user}=me;return user;}
@@ -157,15 +224,75 @@ export function createLocalAccess(filename, bootstrapPassword){
     return Number(db.prepare('INSERT INTO users(username,password,status,must_change,temp_until) VALUES(?,?,?,?,?)')
       .run(name,hash(password),status,temporary?1:0,temporary?Date.now()+86400*SECOND:null).lastInsertRowid);
   }
-  async function handle(req,pathname,send,input,me,enquiryById){
+  async function handle(req,pathname,send,input,me,enquiryById,sendAttachment){
     const method=req.method;
     const route=pathname.slice('/api/access/'.length);
     if(method==='GET'&&route==='me')return send(200,{user:sessionPayload(me),capabilities});
+    if(route==='person-documents'&&['GET','POST'].includes(method)){
+      const params=new URL(req.url,'http://localhost').searchParams;
+      const kind=params.get('kind'),id=params.get('owner');
+      if(!['student','faculty'].includes(kind)||!id||id.length>100)fail(400,'Choose a valid document owner.');
+      const rights=documentAccess(me,kind,id);
+      if(!(method==='GET'?rights.read:rights.write))fail(403,'Document access required for this profile.');
+      if(kind==='student'?!db.prepare('SELECT 1 FROM student_record WHERE id=?').get(id):!faculty.profile(id))
+        fail(404,'Document owner unavailable.');
+      if(method==='GET')return send(200,{...docs.list(kind,id),rights});
+      const body=await input(req),actor=principal(req);
+      if(!documentAccess(actor,kind,id).write)fail(403,'Document upload permission required.');
+      return send(201,docs.upload(kind,id,body,actor.id));
+    }
+    const file=/^person-document\/([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})$/i.exec(route);
+    if(file&&['GET','POST'].includes(method)){
+      if(!me||me.mustChange)fail(403,'Sign in to access documents.');
+      const target=docs.location(file[1]);
+      const kind=target?.student_id?'student':'faculty',id=target?.student_id??target?.faculty_id;
+      const rights=id&&documentAccess(me,kind,id);
+      if(!rights||!(method==='GET'?rights.read:rights.review))fail(404,'Document unavailable.');
+      if(method==='GET')return sendAttachment(docs.download(file[1]));
+      const body=await input(req),actor=principal(req);
+      if(!documentAccess(actor,kind,id).review)fail(403,'Document review permission required.');
+      return send(200,docs.review(file[1],body,actor.id));
+    }
+    if(route==='faculty-hr'&&method==='GET'){
+      const params=new URL(req.url,'http://localhost').searchParams,id=params.get('id');
+      const policy=hrPolicy(me,id);
+      const elevated=policy.manage||policy.leaveReview||policy.payroll;
+      if(!elevated&&!policy.self&&(!me?.facultyId||id||me.mustChange))fail(403,'Faculty management access required.');
+      if(!id)return send(200,{employees:faculty.employeeRows().filter(row=>elevated||row.id===me.facultyId)
+        .map(({id,title,designation})=>({id,title,designation,employeeCode:faculty.profile(id)?.employee_code}))});
+      const detail=faculty.detail(id,params.get('month'),policy);
+      const accounts=policy.manage?db.prepare("SELECT id,upper(username) AS username FROM users WHERE status='active' AND super=0 ORDER BY username")
+        .all().filter(account=>hasStaffAccess(account.id)||account.id===detail.profile?.account_id):[];
+      return send(200,{...detail,policy,accounts});
+    }
+    if(method==='POST'&&['hr-profile','hr-attendance','hr-leave','hr-leave-decision','hr-salary','hr-salary-payment'].includes(route)){
+      if(!me||me.mustChange)fail(403,'Sign in to update staff records.');
+      const body=await input(req),actor=principal(req),id=body.facultyId;
+      const policy=hrPolicy(actor,id);
+      if((route==='hr-profile'||route==='hr-attendance')&&policy.manage){
+        if(route==='hr-profile'&&body.accountId!=null&&(!Number.isSafeInteger(body.accountId)||!hasStaffAccess(body.accountId)))
+          fail(400,'Assign staff self-service access before linking the account.');
+        const update=route==='hr-profile'?faculty.saveProfile:faculty.attendance;
+        return send(200,update(id,body,actor.id));
+      }
+      if(route==='hr-leave'&&(policy.manage||policy.self))return send(201,faculty.leave(id,body,actor.id));
+      if(route==='hr-leave-decision'&&(policy.leaveReview||policy.manage||policy.self))
+        return send(200,faculty.decide(id,body,actor.id,policy.leaveReview));
+      if(route==='hr-salary-payment'&&policy.pay)return send(200,faculty.recordSalaryPayment(id,body,actor.id));
+      if(route==='hr-salary'&&(policy.prepare||policy.approve)){
+        faculty.employee(id);
+        if(body.id&&!office.view().documents['14'].some(doc=>doc.id===body.id&&doc.recordId===id))fail(404,'Payslip unavailable.');
+        const {facultyId,...command}=body;
+        return send(200,office.command('14',{...command,recordId:id,action:'document'},'Account '+actor.id,null,actor));
+      }
+      fail(403,'Permission required for this staff operation.');
+    }
     if(method==='GET'&&route==='manage'){
       needAdmin(me);
       return send(200,{
         users:db.prepare('SELECT id,username,status,super,must_change,reset_requested FROM users ORDER BY super DESC,id DESC').all()
-          .map(u=>({...u,username:loginLabel(u.username),roleIds:rolesFor(u.id).map(r=>r.id)})),
+          .map(u=>({...u,username:loginLabel(u.username),roleIds:rolesFor(u.id).map(r=>r.id),...scopes(u.id)})),
+        recordChoices:{students:studentLedger.list().map(({id,name})=>({id,name})),sections:studentLedger.school.sections()},
         series:db.prepare('SELECT * FROM id_series ORDER BY label').all(),
         roles:db.prepare('SELECT * FROM roles ORDER BY name').all().map(r=>({...r,permissions:JSON.parse(r.permissions)})),
         audit:db.prepare('SELECT a.action,a.target,a.created,u.username FROM audit a LEFT JOIN users u ON u.id=a.actor ORDER BY a.id DESC LIMIT 20').all()
@@ -183,23 +310,29 @@ export function createLocalAccess(filename, bootstrapPassword){
     }
     if(route==='office' && method==='GET'){
       if(!me||me.mustChange)fail(403,'Sign in to view registers.');
-      return send(200,filterView(office.view(),permissionsFor(me)));
+      return send(200,filterView(office.view(),officePermissions(me)));
     }
     const officeRoute=/^office\/(0[1-9]|1[0-9]|2[0-3])(?:\/(work|history)(?:\/([a-zA-Z0-9-]+))?)?$/.exec(route);
     if(officeRoute){
       const [,module,action,id]=officeRoute;
       if(!can(me,'office.'+module+'.read'))fail(403,'Register read permission required.');
-      if(method==='GET'&&action==='work')return send(200,office.queue(module));
+      if(method==='GET'&&action==='work'){
+        const view=office.view(),ids=visibleRecordIds(view,officePermissions(me));
+        return send(200,view.queues[module].filter(item=>ids.has(item.recordId)));
+      }
       if(method==='GET'&&action==='history'&&id){
         const history=office.history(module,id);
         if(!me.super){
-          const visible=permissionsFor(me).read;
-          const officeView=office.snapshot();
-          const ids=new Set(visible.flatMap(m=>officeView.modules[m].records.map(r=>r.id)));
-          for(const {payload} of history){
-            if(payload.links)payload.links=payload.links.filter(key=>ids.has(key));
+          const view=office.view(),ids=visibleRecordIds(view,officePermissions(me));
+          const doc=view.documents[module].find(r=>r.id===id),item=view.queues[module].find(r=>r.id===id);
+          if(!ids.has(doc?.recordId??item?.recordId??id)||doc?.studentId&&!ids.has(doc.studentId))fail(404,'Record unavailable.');
+          const allowedHistory=history.filter(({payload})=>(!payload.studentId||ids.has(payload.studentId))&&
+            (!payload.links||payload.links.every(key=>ids.has(key))));
+          for(const {payload} of allowedHistory){
+            if(payload.presentStudentIds)payload.presentStudentIds=payload.presentStudentIds.filter(key=>ids.has(key));
             if(payload.evidence)payload.evidence=payload.evidence.filter(r=>ids.has(r.id));
           }
+          return send(200,allowedHistory);
         }
         return send(200,history);
       }
@@ -207,19 +340,30 @@ export function createLocalAccess(filename, bootstrapPassword){
         const body=await input(req);
         const actor=principal(req);
         if(!can(actor,'office.'+module+'.read')||!can(actor,'office.'+module+'.write'))fail(403,'Register write permission required.');
-        return send(200,office.command(module,body,'Account '+actor.id,actor.super?null:permissionsFor(actor)));
+        return send(200,office.command(module,body,'Account '+actor.id,actor.super?null:officePermissions(actor),actor));
       }
       return send(405,{error:'Method unavailable.'});
     }
     if(method==='GET'&&route==='students'){
-      needAdmin(me);
-      return send(200,{students:studentLedger.list(),sections:studentLedger.school.sections()});
+      if(!can(me,'ledger.read')&&!can(me,'office.05.read'))fail(403,'Student record permission required.');
+      return send(200,{students:studentLedger.list().filter(s=>studentAllowed(me,s.id)),
+        sections:me.super?studentLedger.school.sections():[]});
+    }
+    if(method==='GET'&&route==='placement-options'){
+      if(!can(me,'office.04.write')||!can(me,'office.05.write')||!can(me,'office.students.all'))
+        fail(403,'School placement permission required.');
+      return send(200,{sections:studentLedger.school.sections()});
     }
     if(method==='GET'&&route==='school-attendance'){
       if(!can(me,'attendance.read'))fail(403,'Attendance read permission required.');
       const params=new URL(req.url,'http://localhost').searchParams;
       const id=params.get('section');
-      return send(200,{sections:studentLedger.school.sections(),records:id?studentLedger.school.roster(Number(id),params.get('date')):[]});
+      if(id&&!sectionAllowed(me,Number(id)))fail(403,'This class section is not assigned to your account.');
+      const day=params.get('date');
+      return send(200,{sections:studentLedger.school.sections().filter(s=>sectionAllowed(me,s.id)),
+        records:id?studentLedger.school.roster(Number(id),day):[],
+        revision:id?studentLedger.school.attendanceRevision(Number(id),day):0,
+        corrections:id?studentLedger.school.corrections(Number(id),day):[]});
     }
     if(method==='GET'&&route==='school-academics'){
       needAdmin(me);
@@ -227,8 +371,20 @@ export function createLocalAccess(filename, bootstrapPassword){
       return send(200,studentLedger.academics.read(id));
     }
     if(method==='GET'&&/^student\/[A-Za-z0-9-]+$/.test(route)){
-      needAdmin(me);
-      return send(200,studentLedger.detail(route.slice(8)));
+      if(!can(me,'ledger.read')&&!can(me,'office.05.read'))fail(403,'Student record permission required.');
+      const id=route.slice(8);
+      if(!studentAllowed(me,id))fail(404,'Student unavailable.');
+      const detail=studentLedger.detail(id);
+      if(me.super)detail.schoolLinks=db.prepare('SELECT campus,postgres_id FROM school_student_crosswalk WHERE student_id=?').all(id);
+      if(!me.super){
+        detail.sections=[];detail.history=[];detail.admissionReference=null;
+        if(!can(me,'ledger.read')){detail.invoices=[];detail.totals={charged:0,paid:0,balance:0};}
+        if(can(me,'office.students.all')){
+          for(const field of ['guardian_name','guardian_mobile','email','mobile'])delete detail.profile[field];
+          detail.attendance=[];detail.academics={periods:[],marks:[]};
+        }
+      }
+      return send(200,detail);
     }
     if(method==='GET'&&route==='content'){
       if(!can(me,'content.read'))fail(403,'Content read permission required.');
@@ -252,11 +408,21 @@ export function createLocalAccess(filename, bootstrapPassword){
     }
     if(route==='school-attendance'){
       if(!can(me,'attendance.write'))fail(403,'Attendance write permission required.');
+      if(!sectionAllowed(me,Number(body.sectionId)))fail(403,'This class section is not assigned to your account.');
       studentLedger.school.saveAttendance(body,me.id);
       return send(200,{saved:true});
     }
     if(['student','invoice','charge','payment'].includes(route)){
-      needAdmin(me);
+      if(route==='student'){
+        needAdmin(me);
+        if(!body.id&&body.status==='Enrolled'&&(!studentLedger.school.sectionById(Number(body.schoolSection))||!/^\d+$/.test(String(body.rollNumber))))
+          fail(400,'Choose a class section and roll number before confirming enrolment.');
+      }
+      else{
+        if(!can(me,'ledger.write'))fail(403,'Fee ledger write permission required.');
+        const studentId=route==='invoice'?body.studentId:ledgerStudent(body.invoiceId);
+        if(!studentId||!studentAllowed(me,studentId))fail(404,'Student or invoice unavailable.');
+      }
       if(route==='student'&&body.admissionReference){
         const enquiry=typeof body.admissionReference==='string'?enquiryById?.(body.admissionReference):null;
         const section=studentLedger.school.sectionById(Number(body.schoolSection));
@@ -271,6 +437,22 @@ export function createLocalAccess(filename, bootstrapPassword){
         route==='charge'?studentLedger.addCharge(body):studentLedger.postPayment(body);
       record(me.id,route+'.saved',result.id);
       return send(route==='student'&&body.id?200:201,result);
+    }
+    if(route==='record-scope'){
+      needAdmin(me);
+      const user=targetUser(body.id);
+      const {studentIds,sectionIds}=body;
+      if(!Array.isArray(studentIds)||!Array.isArray(sectionIds)||studentIds.length>1000||sectionIds.length>1000||
+        !studentIds.every(id=>typeof id==='string'&&db.prepare('SELECT 1 FROM student_record WHERE id=?').get(id))||
+        !sectionIds.every(id=>Number.isSafeInteger(id)&&studentLedger.school.sectionById(id)))fail(400,'Choose valid students and class sections.');
+      atomic(()=>{
+        db.prepare('DELETE FROM local_student_scope WHERE user_id=?').run(user.id);
+        db.prepare('DELETE FROM local_section_scope WHERE user_id=?').run(user.id);
+        for(const id of new Set(studentIds))db.prepare('INSERT INTO local_student_scope VALUES (?,?)').run(user.id,id);
+        for(const id of new Set(sectionIds))db.prepare('INSERT INTO local_section_scope VALUES (?,?)').run(user.id,id);
+        record(me.id,'record-scope.updated',user.id);
+      });
+      return send(200,{ok:true});
     }
     if(route==='content'){
       const {action}=body,id=typeof body.id==='string'?body.id.trim().toLowerCase():'';
@@ -483,6 +665,9 @@ export function createLocalAccess(filename, bootstrapPassword){
       const permissions=new Set(body.permissions);
       if(permissions.has('admissions.review'))permissions.add('admissions.read');
       if(permissions.has('attendance.write'))permissions.add('attendance.read');
+      if(permissions.has('ledger.write'))permissions.add('ledger.read');
+      if(permissions.has('student.documents.write')||permissions.has('student.documents.review'))permissions.add('student.documents.read');
+      if(permissions.has('student.documents.read'))permissions.add('office.05.read');
       if(['content.edit','content.review','content.publish'].some(key=>permissions.has(key)))permissions.add('content.read');
       const prior=db.prepare('SELECT id FROM roles WHERE name=?').get(name);
       if(prior&&prior.id!==body.id)fail(409,'A role already has that name.');
@@ -531,5 +716,39 @@ export function createLocalAccess(filename, bootstrapPassword){
     }
     return send(404,{error:'Access route not found.'});
   }
-  return {principal,handle,publishedContent,publishedProgram,close:()=>db.close()};
+  function studentMapping(me,campus,schoolStudents,body){
+    needAdmin(me);
+    const students=studentLedger.list().map(({id,name,status,campus})=>({id,name,status,campus}));
+    const schools=schoolStudents.map(({id,name,status})=>({id,name,status}));
+    const local=new Map(students.map(row=>[row.id,row]));
+    const postgres=new Map(schools.map(row=>[row.id,row]));
+    if(body){
+      const person=local.get(body.studentId),peer=postgres.get(body.postgresId);
+      const reason=typeof body.reason==='string'?body.reason.trim():'';
+      if(!person||!['confirm','unlink'].includes(body.action)||reason.length<5||reason.length>300)
+        fail(400,'Choose a student and enter a verification or removal reason.');
+      if(body.action==='confirm'&&!peer)fail(400,'Choose a School workspace student from this campus.');
+      atomic(()=>{
+        const current=db.prepare('SELECT postgres_id FROM school_student_crosswalk WHERE student_id=? AND campus=?').get(person.id,campus);
+        if(body.action==='unlink'){
+          if(!current)fail(404,'Mapping unavailable.');
+          db.prepare('DELETE FROM school_student_crosswalk WHERE student_id=? AND campus=?').run(person.id,campus);
+        }else{
+          if((current&&current.postgres_id!==peer.id)||db.prepare('SELECT 1 FROM school_student_crosswalk WHERE campus=? AND postgres_id=? AND student_id<>?').get(campus,peer.id,person.id))
+            fail(409,'Remove the existing verified mapping before assigning a different student.');
+          db.prepare(`INSERT INTO school_student_crosswalk(student_id,campus,postgres_id,local_name,postgres_name,reason,confirmed_by)
+            VALUES (?,?,?,?,?,?,?) ON CONFLICT(student_id,campus) DO UPDATE SET local_name=excluded.local_name,
+            postgres_name=excluded.postgres_name,reason=excluded.reason,confirmed_by=excluded.confirmed_by,confirmed_at=CURRENT_TIMESTAMP`)
+            .run(person.id,campus,peer.id,person.name,peer.name,reason,me.id);
+        }
+        record(me.id,'student-mapping.'+body.action,JSON.stringify({campus,studentId:person.id,postgresId:peer?.id??current?.postgres_id,reason}));
+      });
+    }
+    const mappings=db.prepare('SELECT * FROM school_student_crosswalk WHERE campus=? ORDER BY student_id').all(campus)
+      .map(row=>({...row,needsReview:local.get(row.student_id)?.name!==row.local_name||postgres.get(row.postgres_id)?.name!==row.postgres_name}));
+    const conflicts=schools.filter(row=>local.has(row.id)&&local.get(row.id).name!==row.name)
+      .map(row=>({id:row.id,localName:local.get(row.id).name,schoolName:row.name}));
+    return {students,schools,mappings,conflicts};
+  }
+  return {principal,handle,publishedContent,publishedProgram,studentMapping,schoolAdmission:studentLedger.school.admission,close:()=>db.close()};
 }

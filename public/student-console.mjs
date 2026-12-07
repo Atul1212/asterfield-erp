@@ -25,44 +25,45 @@ function profileForm(sections,row,enrolment,admission){
     ${field('guardianMobile','Guardian mobile with +91',row?.guardian_mobile,'text',false)}
     ${button(existing?'Save profile':'Create student')}</form>`;
 }
-export function studentDirectory(students,sections,admission){
+export function studentDirectory(students,sections,admission,canEdit=true){
   return `<section class="student-page"><div class="student-heading"><div><p>STUDENT INFORMATION SYSTEM</p><h1>Student records</h1><span>${students.length} profiles in the local register</span></div></div>
     <div class="student-layout"><section class="desk-card"><header><h2>Find a student</h2></header>
       <label class="student-search">Search name, ID or class<input class="control" type="search" data-student-search placeholder="Try Class 8"></label>
       <div class="student-results">${students.map(row=>`<a href="#student-${esc(row.id)}" data-student-row data-search="${esc((row.name+' '+row.id+' '+classPlacement(row.enrolment)).toLowerCase())}">
         <strong>${esc(row.name)}</strong><span>${esc(row.id)} · ${esc(row.status)} · ${esc(classPlacement(row.enrolment))}</span><b>↗</b></a>`).join('')||'<p>No student profiles yet.</p>'}</div>
       <p class="muted" data-student-count>${students.length} students</p></section>
-      <section class="desk-card"><header><h2>School admission</h2></header><p class="muted">Capture the student and guardian details. Select the academic year and class section, then enter a roll number within that section.</p>
+      ${canEdit?`<section class="desk-card"><header><h2>School admission</h2></header><p class="muted">Capture the student and guardian details. Select the academic year and class section, then enter a roll number within that section.</p>
       ${profileForm(sections,undefined,undefined,admission)}
       <details class="feature-details"><summary>Add a school section</summary><form data-op="school-section" class="student-form">
       ${field('year','Academic year (YYYY-YY)',sections[0]?.year)}${field('campus','Campus','Main campus')}
       <label>Class<select name="grade" class="control">${classes.map(([id,title])=>`<option value="${esc(id)}">${esc(title)}</option>`).join('')}</select></label>
-      ${field('section','Section code')}${button('Add section')}</form></details></section></div></section>`;
+      ${field('section','Section code')}${button('Add section')}</form></details></section>`:''}</div></section>`;
 }
-export function studentDetail(data){
+export function studentDetail(data,{canEdit=true,canReadFees=true,canWriteFees=true,attachments=''}={}){
   const {profile:p,invoices,totals,history,enrolments,sections,attendance,admissionReference,academics}=data;
   const due=invoices.filter(row=>row.balance>0).length;
   return `<div class="student-page"><a class="back-crumb" href="#students">← Student records</a>
     <div class="student-heading"><div><p>${esc(p.id)} · ${esc(p.status)}</p><h1>${esc(p.name)}</h1>
-      <span>${esc(classPlacement(enrolments[0]))} · ${esc(p.campus)}</span></div>
+      <span>${esc(classPlacement(enrolments[0]))} · ${esc(p.campus)}</span>
+      ${data.schoolLinks?.length?'<p>'+data.schoolLinks.map(row=>'<a href="#school/student/'+esc(row.postgres_id)+'">View verified School workspace link</a>').join(' · ')+'</p>':''}</div>
       <div><small>Profile revision ${p.revision}</small><small>Updated ${esc(p.updated)}</small></div></div>
-    <div class="student-kpis"><div><span>Total assigned</span><strong>${money(totals.charged)}</strong></div>
+    ${canReadFees?`<div class="student-kpis"><div><span>Total assigned</span><strong>${money(totals.charged)}</strong></div>
       <div><span>Paid</span><strong>${money(totals.paid)}</strong></div>
-      <div><span>Remaining</span><strong>${money(totals.balance)}</strong><small>${due} open ${due===1?'invoice':'invoices'}</small></div></div>
-    <div class="student-layout"><section class="desk-card"><header><h2>Fee structure and payment history</h2></header>
+      <div><span>Remaining</span><strong>${money(totals.balance)}</strong><small>${due} open ${due===1?'invoice':'invoices'}</small></div></div>`:''}
+    <div class="student-layout">${canReadFees?`<section class="desk-card"><header><h2>Fee structure and payment history</h2></header>
       <p class="muted">Local demo ledger. New payments are entered manually; no bank or gateway verification occurs here. Seeded charge categories are illustrative.</p>
       ${invoices.map(row=>`<article class="student-invoice"><header><div><h3>${esc(row.title)}</h3><span>${esc(row.id)} · Due ${esc(row.due_on)}</span></div><b>${esc(row.status)}</b></header>
       <div class="invoice-totals"><span>Charged <strong>${money(row.charged)}</strong></span><span>Paid <strong>${money(row.paid)}</strong></span><span>Balance <strong>${money(row.balance)}</strong></span></div>
       <h4>Charges</h4><div class="fee-lines">${row.charges.map(line=>`<div><span>${esc(line.category)} · ${esc(line.label)}</span><b>${money(line.amount_paise)}</b></div>`).join('')||'<p>No charges assigned yet.</p>'}</div>
       ${row.credits?.length?'<h4>Scholarships and credits</h4>'+row.credits.map(c=>'<p>'+esc(c.label)+' · −'+money(c.amount_paise)+'</p>').join(''):''}<h4>Payments</h4><div class="fee-lines">${row.payments.map(payment=>`<div><span>${esc(payment.paid_on)} · ${esc(payment.method)} · ${esc(payment.reference)}</span><b>${money(payment.amount_paise)}</b></div>`).join('')||'<p>No payments recorded.</p>'}</div>
-      <details class="feature-details"><summary>Add charge</summary><form data-op="student-charge" data-invoice="${esc(row.id)}">
+      ${canWriteFees?`<details class="feature-details"><summary>Add charge</summary><form data-op="student-charge" data-invoice="${esc(row.id)}">
         ${field('category','Category')}${field('label','Charge description')}${moneyField()}${button('Assign charge')}</form></details>
       <details class="feature-details"><summary>Record payment</summary><form data-op="student-payment" data-invoice="${esc(row.id)}">
         ${moneyField()}<label>Payment mode<select class="control" name="method">${['UPI','Bank transfer','Card','Cash','Cheque'].map(mode=>`<option>${mode}</option>`).join('')}</select></label>
-        ${field('reference','Transaction or receipt reference')}${field('paidOn','Payment date','','date')}${button('Record payment')}</form></details>
+        ${field('reference','Transaction or receipt reference')}${field('paidOn','Payment date','','date')}${button('Record payment')}</form></details>`:''}
       </article>`).join('')||'<p>No invoices assigned yet.</p>'}
-      <details class="feature-details"><summary>Create invoice</summary><form data-op="student-invoice" data-student="${esc(p.id)}">
-        ${field('title','Invoice title')}${field('dueOn','Due date','','date')}${button('Create invoice')}</form></details></section>
+      ${canWriteFees?`<details class="feature-details"><summary>Create invoice</summary><form data-op="student-invoice" data-student="${esc(p.id)}">
+        ${field('title','Invoice title')}${field('dueOn','Due date','','date')}${button('Create invoice')}</form></details>`:''}</section>`:''}
       <div><section class="desk-card"><header><h2>Student profile</h2></header>
         <dl class="student-facts"><div><dt>Login ID</dt><dd>${esc(p.login_id||'Not linked')}</dd></div>
         <div><dt>Email</dt><dd>${esc(p.email)}</dd></div><div><dt>Mobile</dt><dd>${esc(p.mobile)}</dd></div>
@@ -70,7 +71,8 @@ export function studentDetail(data){
         <div><dt>Enquiry reference</dt><dd>${esc(admissionReference||'Direct admission or demo record')}</dd></div>
         <div><dt>Guardian</dt><dd>${esc(p.guardian_name||'Not recorded')}</dd></div>
         <div><dt>Guardian mobile</dt><dd>${esc(p.guardian_mobile||'Not recorded')}</dd></div></dl>
-        <details class="feature-details"><summary>Edit profile and class placement</summary>${profileForm(sections,p,enrolments[0])}</details></section>
+        ${canEdit?`<details class="feature-details"><summary>Edit profile and class placement</summary>${profileForm(sections,p,enrolments[0])}</details>`:''}</section>
+        ${attachments}
         <section class="desk-card"><header><h2>Class history</h2></header><ul>${enrolments.map(e=>`<li>${esc(classPlacement(e))}</li>`).join('')||'<li>Placement pending.</li>'}</ul></section>
         <section class="desk-card"><header><h2>Recent class attendance</h2></header><ul>${attendance.map(a=>`<li>${esc(a.day+' · '+classLabel(a.grade)+' '+a.section+' · '+a.mark)}</li>`).join('')||'<li>Attendance will appear after the class register is saved.</li>'}</ul></section>
         <section class="desk-card"><header><h2>Class timetable</h2></header><ul>${academics.periods.map(p=>`<li>${esc(periodLine(p))}</li>`).join('')||'<li>No periods scheduled for this class.</li>'}</ul></section>

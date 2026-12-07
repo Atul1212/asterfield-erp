@@ -7,7 +7,7 @@ import {capabilities} from '../../local-access.mjs';
 const key=()=>randomBytes(24).toString('hex');
 const cookie=(token,age)=>'__Host-erp-session='+token+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+age;
 const displayRoles={registrar:'School Admin',faculty:'Teacher',parent:'Parent',accounts:'Accounts',student:'Student',
-  admissions:'Admissions Desk',librarian:'Library Desk',transport:'Transport Desk'};
+  admissions:'Admissions Desk',librarian:'Library Desk',transport:'Transport Desk',payroll:'Payroll Desk'};
 export function schoolLocalBridge({pool,issuer,institution,campus,credentials}){
   const ids=new Map(credentials.map(row=>[row.username,row]));
   const byId=new Map(credentials.map(row=>[row.accountId,row]));
@@ -36,9 +36,15 @@ export function schoolLocalBridge({pool,issuer,institution,campus,credentials}){
     state.count++;
     return state.count<=30;
   }
-  return async({req,res,pathname,url,origin,send,input,local})=>{
+  return async({req,res,pathname,url,origin,send,input,local,studentMapping})=>{
     const session=(req.headers.cookie??'').match(/(?:^|;\s*)__Host-erp-session=([A-Za-z0-9_-]{43})(?:;|$)/)?.[1];
     const localAdmin=local?.super&&!local.mustChange;
+    if(pathname==='/api/access/student-mapping'&&['GET','POST'].includes(req.method)){
+      if(!localAdmin||!studentMapping){send(403,{error:'Super Admin access required.'});return true;}
+      const {rows}=await pool.query('SELECT id,name,status FROM erp_school.student WHERE campus_id=$1 ORDER BY name,id',[campus]);
+      send(200,studentMapping(local,campus,rows,req.method==='POST'?await input():undefined));
+      return true;
+    }
     if(pathname==='/api/access/login'&&req.method==='POST'){
       const body=await input(),name=String(body.username??'').trim().toUpperCase();
       if(!ids.has(name))return false;

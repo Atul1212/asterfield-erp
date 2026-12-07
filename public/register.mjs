@@ -8,7 +8,7 @@ const hosted=query.has('campus');
 const endpoint=hosted?'/api/office/register':'/api/access/office';
 const call=(suffix='',options={})=>api(endpoint+suffix+(hosted?'?'+query:''),options);
 const modules=document.querySelector('#modules'),desk=document.querySelector('#desk'),message=document.querySelector('#status');
-let state, index, selected, focus;
+let state, index, selected, focus,placementSections=[];
 const writable=()=>!state.permissions||state.permissions.write.includes(selected);
 const recordWritable=()=>writable()&&!(state.normalizedRegister&&['04','05','12','13'].includes(selected))
   &&!(state.normalizedAcademics&&['06','07','08','09'].includes(selected));
@@ -36,14 +36,19 @@ function fieldInput(field,row){
   return '<label>'+esc(labelOf(name))+control+'</label>';
 }
 function recordForm(row={}){
-  const def=registers[selected], statuses=row.id?[row.status,...def.transitions[row.status]??[]]:[def.initial];
+  const def=registers[selected], statuses=(row.id?[row.status,...def.transitions[row.status]??[]]:[def.initial])
+    .filter(status=>!state.local||selected!=='04'||status!=='Enrolled'||row.status==='Enrolled'||placementSections.length);
   const refs=def.links.map(spec=>{
     const source=spec.module==='any'?[...index.values()].map(e=>e.r):state.snapshot.modules[spec.module]?.records??[];
     const current=source.find(r=>row.links?.includes(r.id))?.id;
     const title=state.modules.find(m=>m.id===spec.module)?.title??'Evidence source';
     return '<label>'+esc(title)+(spec.optional?' (optional)':'')+'<select name="link" '+(spec.optional?'':'required')+'><option value="">Choose record</option>'+source.filter(r=>r.id!==row.id).map(r=>opt(r.id,r.title+' · '+r.id,current)).join('')+'</select></label>';
   });
-  return '<form data-record data-id="'+esc(row.id??'')+'" data-revision="'+(row.revision??1)+'"><label>Title or name<input required name="title" maxlength="160" value="'+esc(row.title??'')+'"></label><label>Status<select name="status">'+choices(statuses,row.status)+'</select></label>'+def.fields.map(f=>fieldInput(f,row)).join('')+refs.join('')+'<button>Save record</button></form>';
+  const placement=state.local&&selected==='04'&&statuses.includes('Enrolled')&&row.status!=='Enrolled'?
+    '<fieldset data-placement hidden disabled><legend>Final class placement</legend><label>Class and section<select name="schoolSection" required><option value="">Select a section</option>'+
+    placementSections.map(s=>opt(String(s.id),s.grade+' · '+s.section+' · '+s.year+' · '+s.campus)).join('')+
+    '</select></label><label>Roll number<input name="rollNumber" type="number" min="1" max="9999" required></label></fieldset>':'';
+  return '<form data-record data-id="'+esc(row.id??'')+'" data-revision="'+(row.revision??1)+'"><label>Title or name<input required name="title" maxlength="160" value="'+esc(row.title??'')+'"></label><label>Status<select name="status">'+choices(statuses,row.status)+'</select></label>'+def.fields.map(f=>fieldInput(f,row)).join('')+refs.join('')+placement+'<button>Save record</button></form>';
 }
 function profile(row){
   const localLedger=state.local&&['05','12','13'].includes(selected);
@@ -56,6 +61,7 @@ function profile(row){
     html+='<h3>Fee statement</h3><p>Assigned '+money(charged)+' · Paid '+money(paid)+' · Remaining '+money(charged-paid)+'</p>'+bills.map(b=>'<article>'+recordLink(b)+' · '+esc(b.chargeHead??'Term fee')+' · '+money(b.amountInPaise)+' · due '+esc(b.dueOn)+receipts.filter(r=>r.links.includes(b.id)).map(r=>'<p>'+recordLink(r)+' · '+money(r.amountInPaise)+' · '+esc(r.date)+' · '+esc(r.method??'Mode not recorded')+' · '+esc(r.reference??r.id)+'</p>').join('')+'</article>').join('');
   }
   html+='<p>Linked records · '+(links.filter(id=>index.has(id)).map(id=>recordLink(index.get(id).r)).join(' · ')||'None')+'</p>';
+  if(state.local&&selected==='14')html+='<p><a href="/portal#faculty-hr/'+encodeURIComponent(row.id)+'">Open faculty management</a></p>';
   if(localLedger){
     const student=selected==='05'?row.id:selected==='12'?row.links[0]:index.get(row.links[0])?.r.links[0];
     html+='<a href="/portal#student-'+esc(student)+'">Open student and fee editor</a>';
@@ -69,7 +75,16 @@ function queue(){
 function paperwork(){
   const def=documents[selected],rows=state.documents[selected];
   const form='<form data-document><label>Source record<select required name="recordId">'+state.snapshot.modules[selected].records.map(r=>opt(r.id,r.title+' · '+r.id)).join('')+'</select></label>'+def.fields.map(f=>fieldInput(f,{})).join('')+'<button>Create '+esc(def.label.toLowerCase())+'</button></form>';
-  return '<details><summary>'+esc(def.label)+' · '+rows.length+'</summary>'+(writable()?form:'')+rows.map(d=>'<article><b>'+esc(index.get(d.recordId)?.r.title??d.recordId)+'</b> · '+esc(d.status)+'<dl>'+def.fields.map(f=>'<dt>'+esc(labelOf(f.name))+'</dt><dd>'+esc(format(f.name,d[f.name]))+'</dd>').join('')+'</dl>'+(d.netInPaise!==undefined?'<p>Net pay '+money(d.netInPaise)+'</p>':'')+(d.totalInPaise!==undefined?'<p>Order total '+money(d.totalInPaise)+'</p>':'')+(d.journal?'<p>'+esc(d.journal.map(l=>l.account+' · '+money(l.debit??l.credit)).join(' | '))+'</p>':'')+(d.evidence?'<p>'+esc(d.evidence.map(r=>r.id+' · '+r.title+' · '+r.status).join(' | '))+'</p>':'')+'<p>'+esc(d.history.map(h=>h.status+' · '+h.by+(h.reason?' · '+h.reason:'')).join(' → '))+'</p>'+(writable()&&!d.cancelled&&def.stages[d.stage+1]?'<button data-doc="'+esc(d.id)+'" data-revision="'+d.revision+'">'+esc(def.stages[d.stage+1])+'</button> <form data-cancel="'+esc(d.id)+'" data-revision="'+d.revision+'"><label>Cancellation reason<input required name="reason" maxlength="160"></label><button>Cancel document</button></form>':'')+'</article>').join('')+'</details>';
+  const recover=d=>{
+    const source=index.get(d.recordId)?.r;
+    if(!source||(source.revision??1)===d.sourceRevision)return '';
+    return '<details><summary>Reopen from changed source</summary><p>Review '+recordLink(source)+' before reopening.</p>'+
+      '<form data-reopen="'+esc(d.id)+'" data-revision="'+d.revision+'">'+def.fields.map(f=>fieldInput(f,d)).join('')+
+      '<label>Reason<input required name="reason" maxlength="160"></label><button>Cancel and reopen</button></form></details>';
+  };
+  return '<details><summary>'+esc(def.label)+' · '+rows.length+'</summary>'+(writable()?form:'')+rows.map(d=>'<article><b>'+esc(index.get(d.recordId)?.r.title??d.recordId)+'</b> · '+esc(d.status)+'<dl>'+def.fields.map(f=>'<dt>'+esc(labelOf(f.name))+'</dt><dd>'+esc(format(f.name,d[f.name]))+'</dd>').join('')+'</dl>'+(d.netInPaise!==undefined?'<p>Net pay '+money(d.netInPaise)+'</p>':'')+(d.totalInPaise!==undefined?'<p>Order total '+money(d.totalInPaise)+'</p>':'')+(d.journal?'<p>'+esc(d.journal.map(l=>l.account+' · '+money(l.debit??l.credit)).join(' | '))+'</p>':'')+(d.evidence?'<p>'+esc(d.evidence.map(r=>r.id+' · '+r.title+' · '+r.status).join(' | '))+'</p>':'')+'<p>'+esc(d.history.map(h=>h.status+' · '+h.by+(h.reason?' · '+h.reason:'')).join(' → '))+'</p>'+
+  (d.reopenedFrom?'<p>Reopened from '+esc(d.reopenedFrom)+'</p>':'')+(d.reopenedAs?'<p>Reopened as '+esc(d.reopenedAs)+'</p>':'')+
+  (writable()&&!d.cancelled&&def.stages[d.stage+1]?'<button data-doc="'+esc(d.id)+'" data-revision="'+d.revision+'">'+esc(def.stages[d.stage+1])+'</button> <form data-cancel="'+esc(d.id)+'" data-revision="'+d.revision+'"><label>Cancellation reason<input required name="reason" maxlength="160"></label><button>Cancel document</button></form>'+recover(d):'')+'</article>').join('')+'</details>';
 }
 function financeBook(){
   if(selected!=='13'||!state.journal?.length)return '';
@@ -88,6 +103,12 @@ function render(){
 }
 async function load(){
   state=await call();
+  placementSections=[];
+  if(state.local&&state.permissions?.write.includes('04')&&state.permissions.write.includes('05')){
+    try{placementSections=(await api('/api/access/placement-options')).sections}catch(error){
+      if(error.status!==403)throw error;
+    }
+  }
   index=new Map(Object.entries(state.snapshot.modules).flatMap(([module,g])=>g.records.map(r=>[r.id,{module,r}])));
   modules.innerHTML=state.modules.map(m=>opt(m.id,m.id+' · '+m.title)).join('');
   render();
@@ -114,8 +135,9 @@ desk.addEventListener('submit',event=>{
   const form=event.target,fd=new FormData(form);
   if(form.dataset.cancel)return save({action:'document',cancel:true,reason:fd.get('reason'),id:form.dataset.cancel,revision:Number(form.dataset.revision)},form);
   if(form.hasAttribute('data-work'))return save({...Object.fromEntries(fd),action:'createWork'},form);
-  if(form.hasAttribute('data-document')){
-    const body={action:'document',recordId:fd.get('recordId')};
+  if(form.hasAttribute('data-document')||form.dataset.reopen){
+    const body=form.dataset.reopen?{action:'document',id:form.dataset.reopen,revision:Number(form.dataset.revision),reopen:true,reason:fd.get('reason')}:
+      {action:'document',recordId:fd.get('recordId')};
     for(const {name,type} of documents[selected].fields){
       const v=fd.get(name);
       body[name]=['money','nonnegativeMoney'].includes(type)?Math.round(Number(v)*100):['count','positive'].includes(type)?Number(v):v;
@@ -123,12 +145,18 @@ desk.addEventListener('submit',event=>{
     return save(body,form);
   }
   const body={action:'save',title:fd.get('title'),status:fd.get('status'),links:fd.getAll('link').filter(Boolean)};
+  if(fd.has('schoolSection'))Object.assign(body,{schoolSection:Number(fd.get('schoolSection')),rollNumber:Number(fd.get('rollNumber'))});
   if(form.dataset.id)Object.assign(body,{id:form.dataset.id,revision:Number(form.dataset.revision)});
   for(const {name,type} of registers[selected].fields){
     const v=fd.get(name);
     body[name]=type==='students'?fd.getAll(name):type==='money'?Math.round(Number(v)*100):['year','positive','count'].includes(type)&&v!==''?Number(v):v;
   }
   return save(body,form);
+});
+desk.addEventListener('change',event=>{
+  if(event.target.name!=='status')return;
+  const fields=event.target.form?.querySelector('[data-placement]');
+  if(fields)fields.hidden=fields.disabled=event.target.value!=='Enrolled';
 });
 desk.addEventListener('click',async e=>{
   const b=e.target.closest('button');

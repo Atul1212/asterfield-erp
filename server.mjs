@@ -7,6 +7,7 @@ import { createDatabase, statuses } from './db.mjs';
 import { directory, programs, roles } from './public/data.mjs';
 import {events as websiteEvents} from './public/catalog.mjs';
 import {createLocalAccess} from './local-access.mjs';
+import {documentRequestLimit} from './person-documents.mjs';
 
 const root=fileURLToPath(new URL('.',import.meta.url));
 const publicDir=resolve(root,'public');
@@ -17,13 +18,13 @@ const validDay=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)
 const clean=(value,max)=>typeof value==='string'?value.trim().slice(0,max+1):'';
 const owns=(object,key)=>Object.hasOwn(object,key);
 
-async function input(req) {
+async function input(req,limit=16_384) {
   if (!(req.headers['content-type']||'').startsWith('application/json')) throw Object.assign(Error('JSON required.'),{status:415});
   const chunks=[];
   let length=0;
   for await (const chunk of req) {
     length+=chunk.length;
-    if (length>16_384) throw Object.assign(Error('Request too large.'),{status:413});
+    if (length>limit) throw Object.assign(Error('Request too large.'),{status:413});
     chunks.push(chunk);
   }
   let value;
@@ -65,10 +66,14 @@ export function createApp(filename,{accessFile,bootstrapPassword,schoolPreview}=
       if (pathname.startsWith('/api/')) {
         if (!['GET','HEAD'].includes(method) && req.headers.origin && req.headers.origin!==base.origin) return send(403,{error:'Cross-origin request denied.'});
         let requestBody;
-        const readInput=()=>requestBody??=input(req);
+        const readInput=()=>requestBody??=input(req,pathname==='/api/access/person-documents'&&method==='POST'?documentRequestLimit:undefined);
         if(schoolPreview&&await schoolPreview({req,res,pathname,url:new URL(req.url,base),origin:base,send,
-          input:readInput,local:access?.principal(req)}))return;
-        if (pathname.startsWith('/api/access/')&&access) return await access.handle(req,pathname,send,readInput,access.principal(req),db.enquiry);
+          input:readInput,local:access?.principal(req),studentMapping:access?.studentMapping}))return;
+        if (pathname.startsWith('/api/access/')&&access) return await access.handle(req,pathname,send,readInput,access.principal(req),db.enquiry,file=>{
+          res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="record.'+file.extension+'"',
+            'Cache-Control':'private, no-store','Content-Security-Policy':"default-src 'none'; sandbox"});
+          res.end(file.content);
+        });
         if(pathname==='/api/content'&&method==='GET')
           return send(200,access?access.publishedContent():{programs,events:websiteEvents});
         if (pathname==='/api/session'&&access) return send(404,{error:'Use the local identity portal.'});
@@ -113,13 +118,17 @@ export function createApp(filename,{accessFile,bootstrapPassword,schoolPreview}=
         }
         if(pathname==='/api/enquiries'&&method==='GET'){
           if(!allows('admissions.read','admin')) return send(403,{error:'Admissions read access required.'});
-          return send(200,{records:db.list()});
+          return send(200,{records:db.list().map(row=>{
+            const placement=access?.schoolAdmission(row.id);
+            return placement?{...row,status:'Admitted',student_id:placement.student_id}:row;
+          })});
         }
         const enquiryId=pathname.match(/^\/api\/enquiries\/(AST-(?:E\d{4}|[A-F0-9]{10}))$/)?.[1];
         if(enquiryId&&['PATCH','GET'].includes(method)){
           const permission=method==='PATCH'?'admissions.review':'admissions.read';
           if(!allows(permission,'admin')) return send(403,{error:'Admissions permission required.'});
           if(method==='GET') return send(200,{history:db.history(enquiryId)});
+          if(access?.schoolAdmission(enquiryId))return send(409,{error:'This enquiry already has an admitted student.'});
           const body=await input(req);
           if(!allows(permission,'admin')) return send(403,{error:'Admissions permission required.'});
           if(!statuses.includes(body.status)||!statuses.includes(body.expected)) return send(400,{error:'Invalid status.'});
@@ -132,6 +141,7 @@ export function createApp(filename,{accessFile,bootstrapPassword,schoolPreview}=
           return send(200,result);
         }
         if(pathname==='/api/attendance'&&['GET','PUT'].includes(method)){
+          if(access)return send(403,{error:'Use the assigned class attendance register.'});
           const permission=method==='PUT'?'attendance.write':'attendance.read';
           if(!allows(permission,'faculty'))return send(403,{error:'Attendance permission required.'});
           const body=method==='PUT'?await input(req):null;

@@ -21,7 +21,24 @@ The local server binds to loopback. It uses `data/local-access.sqlite` for accou
 6. Open **Login ID series** to change future prefixes and serial numbers or add your own. The defaults include AD, STU, FACT and EMP. Edit or allocate a new ID from an account’s **Update login ID** form. It preserves the underlying account and permission links, revokes sessions and retires the old ID.
 7. **ERP modules** lists all 23 workstreams with their delivery status. **Institution masters** lets Super Admin create, edit and archive campuses and departments, plus institution-wide or campus-scoped academic years. Active years with overlapping dates are rejected. Each successful master edit records its previous and updated values with the actor. These records do not yet drive student enrolment, timetable rosters or campus-scoped authorization.
 
-This slice uses the single-college sample admissions queue and one sample attendance roster. It does not enforce production campus or section assignments, create actual student profiles, send OTPs or email, or grant access to future modules. New roles are configurable now; a new permission must correspond to an action implemented and checked by a module. The Render production start command remains on its OIDC/PostgreSQL path. Before production adoption, replace the fixed OTP and add verified delivery, account recovery and institution/campus/record scope.
+## Original 4181 records
+
+- Open the 23 original workbenches from the ERP modules sidebar. School workspace has its own explicit shortcut. Existing `#legacy/module-NN` bookmarks also open the original workbench.
+- The original SQLite student register supplies the 4181 dashboard and module links. **Review student identity mappings** identifies conflicting IDs and records explicit, audited links to School workspace profiles. Verify the identity and campus against source records before confirming a link. Shared IDs alone do not establish a match.
+- Confirming a Module 04 offer requires a class section and roll. The profile, placement and application status commit together. A failed placement leaves the offer unchanged.
+- In **Access management → Student and class access**, link only the students and sections the account needs. Ordinary student record and teacher attendance rights are limited to those links. Give **Access all student records allowed by assigned modules** only to explicitly authorized campus-wide staff. Grant **Issue charges and post receipts for permitted students** to accounts staff who need to edit the existing ledger.
+- Load a dated attendance register before saving it. Corrections require the current revision and a reason. The correction history records the actor and previous and new marks.
+- A document with a changed source can be reopened from its original database register. Review the source and replacement values before confirming. The replacement references the cancelled document.
+
+The fixed OTP is for local testing. Render uses its institutional OIDC and PostgreSQL configuration. Real school account linking, data mapping and production acceptance remain separate deployment steps.
+
+## Digital files and faculty management
+
+- Open the student profile or **Module 14 → Faculty management** to see a private document checklist. Add PDF, JPEG or PNG files up to 3 MB. Several documents can share a category. Use **Replace this file** to retain the previous version, and review new uploads as verified or rejected. Student grants use the existing student scope and are separate from fee and class grants.
+- Add staff records in the original Module 14 register, then complete the employment profile in Faculty management. Assign **Access own linked staff profile, attendance, leave and paid payslips** before linking an active staff login. Staff can see their own record and request leave. HR staff can manage profiles, documents and attendance. Corrections preserve the previous attendance mark and a reason.
+- Leave uses calendar days and a configurable annual paid-leave allowance. A separate reviewer approves or rejects the request. Approved dates appear in the same month's work attendance summary.
+- Payroll preparation, approval and payment have separate capabilities. The original Module 14 payslip posts earnings and deductions into the journal. A different operator records the completed bank payment and clears the salary payable entry. Payment references are recorded manually. Staff self-service shows paid payslips.
+- The local workflows store files and operational records in the original 4181 SQLite database. The hosted PostgreSQL deployment requires a separate rollout, including protected backups, document retention and file scanning.
 
 ## Campus overview
 

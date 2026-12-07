@@ -1,5 +1,5 @@
 // Each amount is in paise. An entry is identified by the transaction that produced it.
-export function demoJournal(state){
+export function demoJournal(state,salaryPayments=[]){
   const fees=state.snapshot.modules['12'].records,receipts=state.snapshot.modules['13'].records;
   const rows=[];
   const add=(source,description,lines)=>rows.push({source,description,lines});
@@ -16,7 +16,12 @@ export function demoJournal(state){
     add(r.id,r.title,[line('Collections clearing',r.amountInPaise,0),line('Student receivable',0,r.amountInPaise)]);
   }
   for(const d of grants)add(d.id,d.award,[line('Scholarship expense',d.amountInPaise,0),line('Student receivable',0,d.amountInPaise)]);
-  for(const d of state.documents['14'].filter(d=>d.status==='Posted'))add(d.id,'Payroll · '+d.period,d.journal.map(l=>line(l.account,l.debit??0,l.credit??0)));
+  const payments=new Map(salaryPayments.map(payment=>[payment.document_id,payment]));
+  for(const d of state.documents['14'].filter(d=>d.status==='Posted')){
+    add(d.id,'Payroll · '+d.period,d.journal.map(l=>line(l.account,l.debit??0,l.credit??0)));
+    const payment=payments.get(d.id);
+    if(payment)add('PAY-'+d.id,'Salary paid · '+payment.paid_on,[line('Salary payable',d.netInPaise,0),line('Bank',0,d.netInPaise)]);
+  }
   for(const d of state.documents['18'].filter(d=>d.status==='Received'))add(d.id,d.supplier,[line('Equipment received',d.totalInPaise,0),line('Supplier payable',0,d.totalInPaise)]);
   return rows;
 }

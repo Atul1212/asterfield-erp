@@ -25,6 +25,6 @@ export async function api(url,{method='GET',body}={}){
   if(body!==undefined){options.headers={'Content-Type':'application/json'};options.body=JSON.stringify(body);}
   const response=await fetch(url,options);
   const result=await response.json();
-  if(!response.ok)throw Error(result.error||'The request could not be completed.');
+  if(!response.ok)throw Object.assign(Error(result.error||'The request could not be completed.'),{status:response.status});
   return result;
 }
